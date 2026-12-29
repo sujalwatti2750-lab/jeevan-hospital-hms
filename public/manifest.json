@@ -1,0 +1,20 @@
+{
+  "name": "Jeevan Hospital - Kondagaon",
+  "short_name": "Jeevan HMS",
+  "description": "24-hour multi-specialty hospital in Kondagaon, Chhattisgarh. Book OPD, track live queue, and access your health records.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "categories": ["health", "medical"],
+  "lang": "en-IN"
+}
