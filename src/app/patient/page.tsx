@@ -1,17 +1,157 @@
 'use client'
 
-import { useState } from 'react'
-import StaffShell, { EmptyState, StatCard } from '@/components/StaffShell'
-import { CalendarIcon, ClipboardIcon, ActivityIcon, ReceiptIcon, UltrasoundIcon } from '@/components/icons/MedicalIcons'
+import { useMemo, useState } from 'react'
+import StaffShell, { StatCard } from '@/components/StaffShell'
+import {
+  CalendarIcon,
+  ClipboardIcon,
+  ActivityIcon,
+  ReceiptIcon,
+  UltrasoundIcon,
+  CheckCircleIcon,
+  DownloadIcon,
+  FileTextIcon,
+  HeartPulseIcon,
+  StethoscopeIcon,
+} from '@/components/icons/MedicalIcons'
+
+interface PatientAppointment {
+  id: string
+  doctor: string
+  dept: string
+  date: string
+  time: string
+  token: string
+  status: 'upcoming' | 'completed' | 'cancelled'
+}
+
+interface PatientPrescription {
+  id: string
+  doctor: string
+  date: string
+  medicines: string[]
+  notes: string
+}
+
+interface PatientReport {
+  id: string
+  type: string
+  category: string
+  date: string
+  status: 'available' | 'processing'
+}
+
+interface PatientInvoice {
+  id: string
+  date: string
+  description: string
+  amount: number
+  status: 'paid' | 'pending'
+  method: string
+}
+
+const APPTS: PatientAppointment[] = [
+  {
+    id: 'apt1',
+    doctor: 'Dr. Suman Nag',
+    dept: 'Cardiology / General Medicine',
+    date: '2027-01-05',
+    time: '10:30 AM',
+    token: 'TCK-1024',
+    status: 'upcoming',
+  },
+  {
+    id: 'apt2',
+    doctor: 'Dr. Suman Nag',
+    dept: 'Cardiology / General Medicine',
+    date: '2026-12-29',
+    time: '09:00 AM',
+    token: 'TCK-0891',
+    status: 'completed',
+  },
+  {
+    id: 'apt3',
+    doctor: 'Dr. O.P. Nag',
+    dept: 'General OPD',
+    date: '2026-11-14',
+    time: '05:30 PM',
+    token: 'TCK-0412',
+    status: 'completed',
+  },
+]
+
+const PRESCR: PatientPrescription[] = [
+  {
+    id: 'rxc1',
+    doctor: 'Dr. Suman Nag',
+    date: '2026-12-29',
+    medicines: [
+      'Tab. Telmisartan 40mg — 1 in the morning',
+      'Tab. Atorvastatin 10mg — 1 at night',
+      'Tab. Aspirin 75mg — 1 after lunch',
+    ],
+    notes: 'Keep blood pressure under 130/80. Follow a low-salt diet. Walk for 20 minutes daily.',
+  },
+  {
+    id: 'rxc2',
+    doctor: 'Dr. O.P. Nag',
+    date: '2026-11-14',
+    medicines: ['Paracetamol 500mg — 1 at night if fever (SOS)'],
+    notes: 'Hydration and rest. Contact reception if fever persists for more than 2 days.',
+  },
+]
+
+const REPORTS: PatientReport[] = [
+  { id: 'rep1', type: '12-Lead Electrocardiogram (ECG)', category: 'Cardiology', date: '2026-12-29', status: 'available' },
+  { id: 'rep2', type: 'Lipid Profile Complete', category: 'Pathology', date: '2026-12-29', status: 'available' },
+  { id: 'rep3', type: 'Obstetric Ultrasound', category: 'Radiology', date: '2026-12-30', status: 'processing' },
+]
+
+const INVOICES: PatientInvoice[] = [
+  {
+    id: 'INV-2026-045',
+    date: '2026-12-29',
+    description: 'Consultation fee (Cardiology) + ECG + Lipid Profile',
+    amount: 1850,
+    status: 'pending',
+    method: 'UPI',
+  },
+  {
+    id: 'INV-2026-012',
+    date: '2026-11-14',
+    description: 'Consultation fee (General OPD)',
+    amount: 300,
+    status: 'paid',
+    method: 'Cash',
+  },
+]
 
 export default function PatientPortal() {
   const [tab, setTab] = useState('appointments')
+  const [payingInvoice, setPayingInvoice] = useState<string | null>(null)
+  const [paidInvoiceId, setPaidInvoiceId] = useState<string | null>(null)
+  const [invoicList, setInvoicList] = useState(INVOICES)
+
+  const pendingAmount = invoicList
+    .filter((i) => i.status === 'pending')
+    .reduce((s, i) => s + i.amount, 0)
+
+  const payInvoice = (id: string) => {
+    setPayingInvoice(null)
+    setInvoicList((prev) => prev.map((i) => (i.id === id ? { ...i, status: 'paid', method: 'UPI' } : i)))
+    setPaidInvoiceId(id)
+  }
+
+  const payNow = () => {
+    const pending = invoicList.find((i) => i.status === 'pending')
+    if (pending) payInvoice(pending.id)
+  }
 
   const tabs = [
     { id: 'appointments', label: 'Appointments & Tokens' },
     { id: 'prescriptions', label: 'Prescriptions' },
     { id: 'reports', label: 'Diagnostic Reports' },
-    { id: 'invoices', label: 'Invoices' },
+    { id: 'invoices', label: 'Invoices & Payments' },
   ]
 
   return (
@@ -19,7 +159,7 @@ export default function PatientPortal() {
       role="patient"
       roleLabel="Patient Portal"
       title="My Health Dashboard"
-      subtitle="Track your visits, prescriptions, reports and payments."
+      subtitle="Anil Sharma · M-42 · Cardiology & General Medicine"
       tabs={tabs}
       activeTab={tab}
       onTabChange={setTab}
@@ -27,41 +167,182 @@ export default function PatientPortal() {
       {tab === 'appointments' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <StatCard label="Upcoming" value="1" accent="teal" />
-            <StatCard label="Past Visits" value="4" />
-            <StatCard label="Active Token" value="—" />
-            <StatCard label="Pending Payment" value="₹0" accent="red" />
+            <StatCard label="Upcoming Appointments" value={APPTS.filter((a) => a.status === 'upcoming').length} accent="teal" />
+            <StatCard label="Past Visits" value={APPTS.filter((a) => a.status === 'completed').length} />
+            <StatCard label="Reports Available" value={REPORTS.filter((r) => r.status === 'available').length} accent="blue" />
+            <StatCard label="Pending Payment" value={`₹${pendingAmount.toLocaleString('en-IN')}`} accent={pendingAmount > 0 ? 'red' : 'teal'} />
           </div>
-          <EmptyState
-            icon={<CalendarIcon className="w-8 h-8 text-teal-600" />}
-            title="No active appointments"
-            hint="Your upcoming and past OPD visits, along with live token tracking, will appear here. Book from the public page to get started."
-          />
+
+          {pendingAmount > 0 && payingInvoice && (
+            <div className="bg-slate-900 text-white rounded-2xl p-5 flex items-center justify-between shadow-md">
+              <div>
+                <p className="font-bold">Ready to pay outstanding balance</p>
+                <p className="text-xs text-slate-400">Secure UPI / card gateway · Jeevan Hospital Billing</p>
+              </div>
+              <button
+                onClick={payNow}
+                className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-6 py-3 rounded-xl shadow-sm transition"
+              >
+                Pay ₹{pendingAmount.toLocaleString('en-IN')} Now
+              </button>
+            </div>
+          )}
+
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+            <div className="px-5 py-4 border-b border-slate-100">
+              <h3 className="font-bold text-slate-900">My Consultations & OPD Tokens</h3>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {APPTS.map((a) => (
+                <div key={a.id} className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50">
+                  <div className="flex items-center gap-4">
+                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                      a.status === 'upcoming' ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-500'
+                    }`}>
+                      <StethoscopeIcon size={22} />
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-900">{a.doctor}</p>
+                      <p className="text-xs text-slate-500">{a.dept} · {a.date} at {a.time}</p>
+                      <p className="text-xs font-mono text-slate-400 mt-0.5">Token: {a.token}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-xs font-bold px-3.5 py-1.5 rounded-full ${
+                      a.status === 'upcoming'
+                        ? 'bg-teal-50 text-teal-700 border border-teal-200'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}>
+                      {a.status === 'upcoming' ? 'Upcoming — Confirm' : 'Completed'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 
       {tab === 'prescriptions' && (
-        <EmptyState
-          icon={<ClipboardIcon className="w-8 h-8 text-teal-600" />}
-          title="No prescriptions yet"
-          hint="Prescriptions issued by your doctor will be available here as printable, shareable copies."
-        />
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {PRESCR.map((p) => (
+              <div key={p.id} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div>
+                    <p className="font-bold text-slate-900">{p.doctor}</p>
+                    <p className="text-xs text-slate-500">Prescription · {p.date}</p>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center">
+                    <HeartPulseIcon size={20} className="text-teal-600" />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  {p.medicines.map((med, i) => (
+                    <div key={i} className="bg-slate-50 border border-slate-100 rounded-xl px-4 py-2.5 text-sm">
+                      <span className="text-slate-900 font-medium">{med}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 text-xs text-amber-800">
+                  <strong>Doctor's Instructions:</strong> {p.notes}
+                </div>
+                <button className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 transition">
+                  <DownloadIcon size={14} /> Print / Download E-Prescription
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {tab === 'reports' && (
-        <EmptyState
-          icon={<UltrasoundIcon className="w-8 h-8 text-teal-600" />}
-          title="No diagnostic reports"
-          hint="X-Ray, ECG, Sonography and Pathology reports you have ordered will be downloadable here securely."
-        />
+        <div className="space-y-4">
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+            <div className="px-5 py-4 border-b border-slate-100">
+              <h3 className="font-bold text-slate-900">My Diagnostic & Pathology Reports</h3>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {REPORTS.map((rep) => (
+                <div key={rep.id} className="px-5 py-4 flex items-center justify-between hover:bg-slate-50">
+                  <div className="flex items-center gap-4">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                      rep.status === 'available'
+                        ? 'bg-teal-50 border border-teal-100 text-teal-600'
+                        : 'bg-amber-50 border border-amber-100 text-amber-600'
+                    }`}>
+                      {rep.status === 'available' ? <FileTextIcon size={18} /> : <UltrasoundIcon size={18} />}
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-900 text-sm">{rep.type}</p>
+                      <p className="text-xs text-slate-500">{rep.category} · {rep.date}</p>
+                    </div>
+                  </div>
+                  {rep.status === 'available' ? (
+                    <button className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-5 py-2.5 rounded-xl flex items-center gap-1.5 transition shrink-0">
+                      <DownloadIcon size={14} /> Download Report
+                    </button>
+                  ) : (
+                    <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-3.5 py-1.5 rounded-full shrink-0">
+                      In progress — expected 2 hours
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
 
       {tab === 'invoices' && (
-        <EmptyState
-          icon={<ReceiptIcon className="w-8 h-8 text-teal-600" />}
-          title="No invoices found"
-          hint="Bills for consultations, diagnostics and pharmacy items will appear here with receipt numbers and paid/pending status."
-        />
+        <div className="space-y-4">
+          {paidInvoiceId && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center gap-3">
+              <CheckCircleIcon size={20} className="text-emerald-600 shrink-0" />
+              <div>
+                <p className="font-bold text-emerald-900 text-sm">
+                  Payment of ₹{INVOICES.find((i) => i.id === paidInvoiceId)?.amount.toLocaleString('en-IN')} received successfully.
+                </p>
+                <p className="text-xs text-emerald-700">
+                  Transaction receipt has been emailed to <strong>anilsharma@email.com</strong>.
+                </p>
+              </div>
+            </div>
+          )}
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+            <div className="px-5 py-4 border-b border-slate-100">
+              <h3 className="font-bold text-slate-900">Bills & Payment History</h3>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {invoicList.map((inv) => (
+                <div key={inv.id} className="px-5 py-4 flex items-center justify-between hover:bg-slate-50">
+                  <div>
+                    <p className="font-bold text-slate-900 text-sm">{inv.id}</p>
+                    <p className="text-xs text-slate-500">{inv.date} · {inv.description}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-black text-slate-900">₹{inv.amount.toLocaleString('en-IN')}</span>
+                    {inv.status === 'pending' ? (
+                      <button
+                        onClick={() => {
+                          setPayingInvoice(inv.id)
+                          setTab('invoices')
+                        }}
+                        className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition shrink-0"
+                      >
+                        Pay Now
+                      </button>
+                    ) : (
+                      <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full shrink-0">
+                        Paid ({inv.method})
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
     </StaffShell>
   )
