@@ -9,6 +9,13 @@ import {
   ShieldCheckIcon,
   UserCheckIcon,
 } from '@/components/icons/MedicalIcons'
+import {
+  sendOtp as sendFirebaseOtp,
+  verifyOtp,
+  isFirebaseConfigured,
+  type ConfirmationResult,
+} from '@/lib/firebase'
+import { findVerifiedByRole, type RegistryEntry } from '@/lib/registry'
 
 const ROLE_PORTALS: Record<string, string> = {
   patient: '/patient',
@@ -28,7 +35,7 @@ const ROLE_LABELS: Record<string, string> = {
   admin: 'Admin',
 }
 
-type Method = 'mobile' | 'email' | 'google' | 'apple'
+type Method = 'mobile' | 'email' | 'google' | 'apple' | 'staffid'
 type Tab = 'signin' | 'signup'
 
 interface SignupForm {
@@ -72,6 +79,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [socialNotice, setSocialNotice] = useState<string | null>(null)
+  const [otpBusy, setOtpBusy] = useState(false)
+  const [otpConfirmation, setOtpConfirmation] = useState<ConfirmationResult | null>(null)
+
+  // Verified Staff ID sign-in (doctors / nurses only)
+  const [staffRole, setStaffRole] = useState<'doctor' | 'nurse'>('doctor')
+  const [staffId, setStaffId] = useState('')
+  const [staffMatch, setStaffMatch] = useState<RegistryEntry | null>(null)
+  const [staffChecking, setStaffChecking] = useState(false)
 
   // Sign-up state
   const [signup, setSignup] = useState<SignupForm>({
@@ -98,16 +113,35 @@ export default function LoginPage() {
     return `${cleanName}-${last5}`
   }, [signup.fullName, signup.mobile])
 
-  const sendOtp = () => {
+  const sendOtp = async () => {
     setError(null)
     if (phone.replace(/\D/g, '').length !== 10) {
       setError('Enter a valid 10-digit mobile number.')
       return
     }
     setOtpSent(true)
+    setOtpConfirmation(null)
+
+    if (isFirebaseConfigured) {
+      setOtpBusy(true)
+      try {
+        const confirmation = await sendFirebaseOtp(phone)
+        setOtpConfirmation(confirmation)
+      } catch (err) {
+        setOtpSent(false)
+        setError(
+          err instanceof Error && /invalid-phone-number/i.test(err.message)
+            ? 'That phone number looks invalid. Check it and try again.'
+            : 'Could not send the SMS OTP. Try again, or use a different method.',
+        )
+      } finally {
+        setOtpBusy(false)
+      }
+      return
+    }
   }
 
-  const handleSignin = (e: React.FormEvent) => {
+  const handleSignin = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
     if (!isSupabaseConfigured) {
@@ -122,6 +156,20 @@ export default function LoginPage() {
       if (otp.length < 4) {
         setError('Enter the 6-digit OTP sent to your mobile.')
         return
+      }
+      if (isFirebaseConfigured && otpConfirmation) {
+        setOtpBusy(true)
+        try {
+          await verifyOtp(otpConfirmation, otp)
+        } catch (err) {
+          setOtpBusy(false)
+          setError(
+            err instanceof Error && /code-incorrect/i.test(err.message)
+              ? 'That code is wrong or expired. Request a new OTP.'
+              : 'Verification failed. Please try again.',
+          )
+          return
+        }
       }
     } else if (method === 'email') {
       if (!email || !password) {
@@ -141,6 +189,33 @@ export default function LoginPage() {
       return
     }
     setSocialNotice(`Redirecting to ${provider === 'google' ? 'Google' : 'Apple'}…`)
+  }
+
+  const handleStaffSignin = (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setStaffMatch(null)
+    const prefix = staffRole === 'doctor' ? 'DOC' : 'NUR'
+    const raw = staffId.trim().toUpperCase()
+    if (!raw) {
+      setError('Enter your Staff ID number (e.g. 001 for DOC-001).')
+      return
+    }
+    // Accept either a bare number ("001") or the full ID ("DOC-001").
+    const fullId = raw.includes('-') ? raw : `${prefix}-${raw}`
+    setStaffChecking(true)
+    // Small async delay so the "verifying" state is visible, mirroring a real auth call.
+    setTimeout(() => {
+      const found = findVerifiedByRole(fullId, staffRole)
+      setStaffChecking(false)
+      if (!found) {
+        setError(`No verified ${prefix} entry found for ${fullId}. Ask an admin to add & verify it, or check the number.`)
+        return
+      }
+      setStaffMatch(found)
+      const portal = staffRole === 'doctor' ? '/doctor' : '/reception'
+      setTimeout(() => router.push(portal), 500)
+    }, 400)
   }
 
   const handleSignup = (e: React.FormEvent) => {
@@ -217,13 +292,14 @@ export default function LoginPage() {
         {tab === 'signin' ? (
           <div className="space-y-4">
             {/* Method switcher */}
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-5 gap-1.5">
               {(
                 [
                   { id: 'mobile', label: 'Mobile' },
                   { id: 'email', label: 'Email' },
                   { id: 'google', label: 'Google' },
                   { id: 'apple', label: 'Apple' },
+                  { id: 'staffid', label: 'Staff ID' },
                 ] as { id: Method; label: string }[]
               ).map((m) => (
                 <button
@@ -261,9 +337,10 @@ export default function LoginPage() {
                     <button
                       type="button"
                       onClick={sendOtp}
-                      className="shrink-0 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 rounded-lg transition"
+                      disabled={otpBusy}
+                      className="shrink-0 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold px-4 rounded-lg transition"
                     >
-                      Send OTP
+                      {otpBusy ? 'Sending…' : otpSent ? 'Resend OTP' : 'Send OTP'}
                     </button>
                   </div>
                 </div>
@@ -280,7 +357,11 @@ export default function LoginPage() {
                       placeholder="6-digit code"
                       className={fieldCls}
                     />
-                    {!isSupabaseConfigured && (
+                    {isFirebaseConfigured ? (
+                      <p className="text-[11px] text-teal-700 bg-teal-50 border border-teal-200 rounded px-2 py-1 mt-1">
+                        An SMS with a 6-digit code was sent to +91 {phone}.
+                      </p>
+                    ) : (
                       <p className="text-[11px] text-slate-400 mt-1">
                         Demo mode — enter any 4+ digit code to continue.
                       </p>
@@ -335,13 +416,72 @@ export default function LoginPage() {
               </button>
             )}
 
+            {method === 'staffid' && (
+              <form onSubmit={handleStaffSignin} className="space-y-3">
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1">
+                    <ShieldCheckIcon size={14} className="inline text-teal-600 mr-1.5" />
+                    Verified Staff Sign-in
+                  </label>
+                  <p className="text-xs text-slate-400 mb-2">
+                    Doctors & nurses sign in with the unique Staff ID created by the Admin registry — not by email.
+                  </p>
+                  <div className="flex gap-2">
+                    <input
+                      value={staffRole === 'doctor' ? 'DOC' : 'NUR'}
+                      disabled
+                      className="w-16 px-3 py-3 rounded-lg bg-slate-100 text-sm font-mono font-bold text-slate-500 outline-none"
+                    />
+                    <input
+                      inputMode="text"
+                      value={staffId}
+                      onChange={(e) => setStaffId(e.target.value.toUpperCase())}
+                      placeholder="001"
+                      className={fieldCls}
+                    />
+                  </div>
+                  <div className="flex gap-2 mt-2">
+                    {(['doctor', 'nurse'] as const).map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => { setStaffRole(r); setStaffMatch(null) }}
+                        className={`flex-1 py-2 rounded-lg text-xs font-bold border transition ${
+                          staffRole === r ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-300'
+                        }`}
+                      >
+                        {r === 'doctor' ? 'Doctor' : 'Nurse'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={staffChecking}
+                  className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-bold py-3 rounded-lg transition flex items-center justify-center gap-2"
+                >
+                  <ShieldCheckIcon size={16} /> {staffChecking ? 'Verifying…' : 'Sign in with Staff ID'}
+                </button>
+                {staffMatch && (
+                  <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                    Verified — <strong>{staffMatch.name}</strong> ({staffMatch.id}). Opening portal…
+                  </p>
+                )}
+              </form>
+            )}
+
             {(method === 'mobile' || method === 'email') && (
               <form onSubmit={handleSignin} className="space-y-3">
                 <button
                   type="submit"
-                  className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-lg transition"
+                  disabled={otpBusy}
+                  className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold py-3 rounded-lg transition"
                 >
-                  {method === 'mobile' ? 'Verify & Sign In' : `Sign in as ${ROLE_LABELS[role]}`}
+                  {method === 'mobile'
+                    ? otpBusy
+                      ? 'Verifying…'
+                      : 'Verify & Sign In'
+                    : `Sign in as ${ROLE_LABELS[role]}`}
                 </button>
               </form>
             )}

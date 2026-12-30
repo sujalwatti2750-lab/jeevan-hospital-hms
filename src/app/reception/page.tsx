@@ -49,6 +49,24 @@ interface InvoiceRow {
   method: string
 }
 
+interface VitalsRecord {
+  token: number
+  name: string
+  bp: string
+  pulse: string
+  spo2: string
+  temp: string
+  triage: 'green' | 'amber' | 'red'
+  notes: string
+  time: string
+}
+
+const TRIAGE_LEVELS: Record<VitalsRecord['triage'], { label: string; cls: string }> = {
+  green: { label: 'Stable', cls: 'bg-emerald-100 text-emerald-700' },
+  amber: { label: 'Moderate', cls: 'bg-amber-100 text-amber-700' },
+  red: { label: 'Urgent', cls: 'bg-red-100 text-red-700' },
+}
+
 const INITIAL_QUEUE: QueuePatient[] = [
   { token: 3, name: 'Anil Sharma', age: 42, gender: 'Male', phone: '98••• ••210', dept: 'Cardiology', doctor: 'Dr. Suman Nag', fee: 500, status: 'with_doctor', payment: 'paid', time: '09:15' },
   { token: 5, name: 'Ramesh Verma', age: 55, gender: 'Male', phone: '94••• ••876', dept: 'Diabetes', doctor: 'Dr. O.P. Nag', fee: 300, status: 'checked_in', payment: 'paid', time: '09:32' },
@@ -89,6 +107,43 @@ export default function ReceptionPanel() {
   const [invoices, setInvoices] = useState<InvoiceRow[]>(INITIAL_INVOICES)
   const [walkIn, setWalkIn] = useState({ name: '', age: '', gender: 'Male', phone: '', dept: 'General OPD', doctor: 'Dr. O.P. Nag' })
   const [registered, setRegistered] = useState<string | null>(null)
+
+  // Vitals & Triage recording
+  const [vitals, setVitals] = useState<VitalsRecord[]>([
+    { token: 3, name: 'Anil Sharma', bp: '135/88', pulse: '78', spo2: '97', temp: '98.4', triage: 'amber', notes: 'Mild chest tightness on exertion', time: '09:15' },
+  ])
+  const [vForm, setVForm] = useState({ token: '', bp: '', pulse: '', spo2: '', temp: '', triage: 'green' as VitalsRecord['triage'], notes: '' })
+  const [vitalsMsg, setVitalsMsg] = useState<string | null>(null)
+
+  const queueOptions = queue.filter((q) => q.status !== 'completed' && q.status !== 'no_show')
+
+  const saveVitals = () => {
+    const target = queue.find((q) => q.token === Number(vForm.token))
+    if (!target) {
+      setVitalsMsg('Select a patient from today\'s queue to record vitals.')
+      return
+    }
+    if (!vForm.bp || !vForm.pulse || !vForm.spo2 || !vForm.temp) {
+      setVitalsMsg('Please fill BP, Pulse, SpO2 and Temperature.')
+      return
+    }
+    const rec: VitalsRecord = {
+      token: target.token,
+      name: target.name,
+      bp: vForm.bp,
+      pulse: vForm.pulse,
+      spo2: vForm.spo2,
+      temp: vForm.temp,
+      triage: vForm.triage,
+      notes: vForm.notes,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    }
+    setVitals((prev) => [rec, ...prev])
+    setVitalsMsg(`Vitals recorded for ${target.name} (Token #${target.token}) — triage ${TRIAGE_LEVELS[rec.triage].label}.`)
+    setVForm({ token: '', bp: '', pulse: '', spo2: '', temp: '', triage: 'green', notes: '' })
+  }
+
+  const vitalsForToken = (token: number) => vitals.find((v) => v.token === token)
 
   const activeQueue = queue.filter((q) => q.status !== 'completed' && q.status !== 'no_show')
   const nowServing = queue.find((q) => q.status === 'with_doctor')
@@ -153,6 +208,7 @@ export default function ReceptionPanel() {
 
   const tabs = [
     { id: 'queue', label: "Today's OPD Queue" },
+    { id: 'vitals', label: 'Vitals & Triage' },
     { id: 'register', label: 'Walk-in Registration' },
     { id: 'callbacks', label: 'Callback Requests' },
     { id: 'billing', label: 'Invoices & Billing' },
@@ -242,6 +298,114 @@ export default function ReceptionPanel() {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'vitals' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white border border-slate-200 rounded-2xl p-6">
+              <div className="flex items-center gap-3 mb-5">
+                <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center">
+                  <ActivityIcon size={20} className="text-teal-600" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-900">Record Vitals & Triage</h3>
+                  <p className="text-xs text-slate-500">Enter measured BP, pulse, SpO2 & temperature — never assumed.</p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Select Patient</label>
+                <select value={vForm.token} onChange={(e) => setVForm({ ...vForm, token: e.target.value })} className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm bg-white outline-none">
+                  <option value="">— Choose from today's queue —</option>
+                  {queueOptions.map((q) => (
+                    <option key={q.token} value={q.token}>#{q.token} · {q.name} · {q.dept}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 mt-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">BP (mmHg)</label>
+                  <input value={vForm.bp} onChange={(e) => setVForm({ ...vForm, bp: e.target.value })} placeholder="120/80" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Pulse (bpm)</label>
+                  <input value={vForm.pulse} onChange={(e) => setVForm({ ...vForm, pulse: e.target.value })} placeholder="72" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">SpO2 (%)</label>
+                  <input value={vForm.spo2} onChange={(e) => setVForm({ ...vForm, spo2: e.target.value })} placeholder="97" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Temp (°F)</label>
+                  <input value={vForm.temp} onChange={(e) => setVForm({ ...vForm, temp: e.target.value })} placeholder="98.6" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-2">Triage Category</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['green', 'amber', 'red'] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setVForm({ ...vForm, triage: t })}
+                      className={`py-2.5 rounded-lg text-xs font-bold border transition ${
+                        vForm.triage === t ? 'border-teal-500 bg-teal-50 text-teal-700' : 'border-slate-300 text-slate-500 hover:border-slate-400'
+                      }`}
+                    >
+                      {TRIAGE_LEVELS[t].label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Notes (optional)</label>
+                <input value={vForm.notes} onChange={(e) => setVForm({ ...vForm, notes: e.target.value })} placeholder="e.g. dizziness on standing" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+              </div>
+
+              <button onClick={saveVitals} className="mt-5 w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2 transition">
+                <CheckCircleIcon size={16} /> Save Vitals & Triage
+              </button>
+
+              {vitalsMsg && (
+                <p className={`mt-3 text-xs ${vitalsMsg.startsWith('Vitals recorded') ? 'text-emerald-700' : 'text-amber-700'}`}>{vitalsMsg}</p>
+              )}
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-100">
+                <h3 className="font-bold text-slate-900">Vitals Log Today</h3>
+                <p className="text-xs text-slate-400">{vitals.length} patient(s) measured</p>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {vitals.length === 0 ? (
+                  <div className="px-5 py-10 text-center text-sm text-slate-400">No vitals recorded yet.</div>
+                ) : (
+                  vitals.map((v, i) => (
+                    <div key={i} className="px-5 py-3.5">
+                      <div className="flex items-center justify-between">
+                        <p className="font-bold text-sm text-slate-900">#{v.token} · {v.name}</p>
+                        <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${TRIAGE_LEVELS[v.triage].cls}`}>
+                          {TRIAGE_LEVELS[v.triage].label}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-2 mt-2 text-xs">
+                        <div className="bg-slate-50 rounded-lg px-2 py-1.5"><span className="text-slate-400">BP</span><br /><span className="font-bold text-slate-800">{v.bp}</span></div>
+                        <div className="bg-slate-50 rounded-lg px-2 py-1.5"><span className="text-slate-400">Pulse</span><br /><span className="font-bold text-slate-800">{v.pulse}</span></div>
+                        <div className="bg-slate-50 rounded-lg px-2 py-1.5"><span className="text-slate-400">SpO2</span><br /><span className="font-bold text-slate-800">{v.spo2}%</span></div>
+                        <div className="bg-slate-50 rounded-lg px-2 py-1.5"><span className="text-slate-400">Temp</span><br /><span className="font-bold text-slate-800">{v.temp}°F</span></div>
+                      </div>
+                      {v.notes && <p className="text-xs text-slate-500 mt-2">{v.notes}</p>}
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         </div>

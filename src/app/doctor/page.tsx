@@ -173,6 +173,24 @@ export default function DoctorPanel() {
     if (next) setActiveToken(next.token)
   }
 
+  // Release the finished visit: mark the patient completed, send the e-prescription
+  // to pharmacy, and auto-advance to the next waiting patient (or finish the queue).
+  const releaseVisit = () => {
+    setQueue((prev) => prev.map((p) => (p.token === activeToken ? { ...p, status: 'completed' } : p)))
+    setSavedSuccess(
+      `E-Prescription released for Token #${activeToken} (${activePatient.name}). ${rxList.length} item(s) sent to Pharmacy. Now attending next patient.`,
+    )
+    setRxList([])
+    const next = queue.find((p) => p.status === 'waiting')
+    if (next) {
+      setActiveToken(next.token)
+      setQueue((prev) => prev.map((p) => (p.token === next.token ? { ...p, status: 'in_consultation' } : p)))
+      setTab('queue')
+    } else {
+      setTab('queue')
+    }
+  }
+
   const addPrescriptionItem = () => {
     if (!newRx.name) return
     setRxList((prev) => [
@@ -575,6 +593,15 @@ export default function DoctorPanel() {
           >
             <DownloadIcon size={16} /> Download / Print E-Prescription
           </button>
+
+          {rxList.length > 0 && (
+            <button
+              onClick={releaseVisit}
+              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-4 rounded-2xl flex items-center justify-center gap-2 transition shadow-sm"
+            >
+              <UserCheckIcon size={16} /> Release to Pharmacy & Call Next Patient
+            </button>
+          )}
         </div>
       )}
 

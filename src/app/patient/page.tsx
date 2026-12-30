@@ -13,6 +13,7 @@ import {
   FileTextIcon,
   HeartPulseIcon,
   StethoscopeIcon,
+  PlusIcon,
 } from '@/components/icons/MedicalIcons'
 
 interface PatientAppointment {
@@ -131,6 +132,30 @@ export default function PatientPortal() {
   const [payingInvoice, setPayingInvoice] = useState<string | null>(null)
   const [paidInvoiceId, setPaidInvoiceId] = useState<string | null>(null)
   const [invoicList, setInvoicList] = useState(INVOICES)
+  const [apptList, setApptList] = useState<PatientAppointment[]>(APPTS)
+  const [showBooking, setShowBooking] = useState(false)
+  const [booking, setBooking] = useState({ doctor: 'Dr. Suman Nag', dept: 'Cardiology', date: '', time: '10:30 AM', reason: '' })
+  const [bookingMsg, setBookingMsg] = useState<string | null>(null)
+
+  const bookAppointment = () => {
+    if (!booking.date) {
+      setBookingMsg('Pick a date to confirm your booking.')
+      return
+    }
+    const appt: PatientAppointment = {
+      id: `apt${Date.now()}`,
+      doctor: booking.doctor,
+      dept: `${booking.dept}`,
+      date: booking.date,
+      time: booking.time,
+      token: `TCK-${String(1100 + apptList.length)}`,
+      status: 'upcoming',
+    }
+    setApptList((prev) => [appt, ...prev])
+    setBookingMsg(`Appointment booked with ${booking.doctor} on ${appt.date} at ${booking.time}. Your token is ${appt.token}.`)
+    setBooking({ doctor: 'Dr. Suman Nag', dept: 'Cardiology', date: '', time: '10:30 AM', reason: '' })
+    setShowBooking(false)
+  }
 
   const downloadPrescription = (p: PatientPrescription) => {
     const lines = [
@@ -226,11 +251,69 @@ export default function PatientPortal() {
       {tab === 'appointments' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <StatCard label="Upcoming Appointments" value={APPTS.filter((a) => a.status === 'upcoming').length} accent="teal" />
-            <StatCard label="Past Visits" value={APPTS.filter((a) => a.status === 'completed').length} />
+            <StatCard label="Upcoming Appointments" value={apptList.filter((a) => a.status === 'upcoming').length} accent="teal" />
+            <StatCard label="Past Visits" value={apptList.filter((a) => a.status === 'completed').length} />
             <StatCard label="Reports Available" value={REPORTS.filter((r) => r.status === 'available').length} accent="blue" />
             <StatCard label="Pending Payment" value={`₹${pendingAmount.toLocaleString('en-IN')}`} accent={pendingAmount > 0 ? 'red' : 'teal'} />
           </div>
+
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-slate-900 text-sm">Book a New Appointment</h3>
+            <button
+              onClick={() => setShowBooking((v) => !v)}
+              className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition"
+            >
+              <PlusIcon size={14} /> {showBooking ? 'Close' : 'Book Appointment'}
+            </button>
+          </div>
+
+          {showBooking && (
+            <div className="bg-white border border-teal-200 rounded-2xl p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Doctor</label>
+                <select value={booking.doctor} onChange={(e) => setBooking({ ...booking, doctor: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+                  <option>Dr. Suman Nag</option>
+                  <option>Dr. O.P. Nag</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Department</label>
+                <select value={booking.dept} onChange={(e) => setBooking({ ...booking, dept: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+                  {['Cardiology', 'Diabetes', 'Asthma', 'Hypertension', 'General OPD', 'Orthopedics'].map((d) => (
+                    <option key={d}>{d}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Date</label>
+                <input type="date" value={booking.date} onChange={(e) => setBooking({ ...booking, date: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Time</label>
+                <select value={booking.time} onChange={(e) => setBooking({ ...booking, time: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+                  {['09:00 AM', '10:30 AM', '11:00 AM', '02:00 PM', '04:30 PM', '05:30 PM'].map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Reason for visit</label>
+                <input value={booking.reason} onChange={(e) => setBooking({ ...booking, reason: e.target.value })} placeholder="e.g. chest pain, follow-up, sugar check" className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+              </div>
+              <div className="sm:col-span-2">
+                <button onClick={bookAppointment} className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm py-3 rounded-xl flex items-center justify-center gap-2 transition">
+                  <CalendarIcon size={16} /> Confirm Booking
+                </button>
+              </div>
+            </div>
+          )}
+
+          {bookingMsg && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-start gap-3">
+              <CheckCircleIcon size={20} className="text-emerald-600 shrink-0 mt-0.5" />
+              <p className="text-sm text-emerald-900">{bookingMsg}</p>
+            </div>
+          )}
 
           {pendingAmount > 0 && payingInvoice && (
             <div className="bg-slate-900 text-white rounded-2xl p-5 flex items-center justify-between shadow-md">
@@ -252,7 +335,7 @@ export default function PatientPortal() {
               <h3 className="font-bold text-slate-900">My Consultations & OPD Tokens</h3>
             </div>
             <div className="divide-y divide-slate-100">
-              {APPTS.map((a) => (
+              {apptList.map((a) => (
                 <div key={a.id} className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50">
                   <div className="flex items-center gap-4">
                     <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
@@ -267,12 +350,22 @@ export default function PatientPortal() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
+                    {a.status === 'upcoming' && (
+                      <button
+                        onClick={() => setApptList((prev) => prev.map((x) => (x.id === a.id ? { ...x, status: 'cancelled' } : x)))}
+                        className="text-[11px] font-bold text-slate-500 hover:text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg transition"
+                      >
+                        Cancel
+                      </button>
+                    )}
                     <span className={`text-xs font-bold px-3.5 py-1.5 rounded-full ${
                       a.status === 'upcoming'
                         ? 'bg-teal-50 text-teal-700 border border-teal-200'
-                        : 'bg-slate-100 text-slate-600'
+                        : a.status === 'cancelled'
+                          ? 'bg-slate-100 text-slate-400 line-through'
+                          : 'bg-slate-100 text-slate-600'
                     }`}>
-                      {a.status === 'upcoming' ? 'Upcoming — Confirm' : 'Completed'}
+                      {a.status === 'upcoming' ? 'Upcoming' : a.status === 'cancelled' ? 'Cancelled' : 'Completed'}
                     </span>
                   </div>
                 </div>
