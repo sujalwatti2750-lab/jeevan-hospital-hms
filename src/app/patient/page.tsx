@@ -132,6 +132,65 @@ export default function PatientPortal() {
   const [paidInvoiceId, setPaidInvoiceId] = useState<string | null>(null)
   const [invoicList, setInvoicList] = useState(INVOICES)
 
+  const downloadPrescription = (p: PatientPrescription) => {
+    const lines = [
+      'JEEVAN HOSPITAL, KON DAGAON',
+      'Consultation & E-Prescription',
+      '================================',
+      `Doctor: ${p.doctor}`,
+      `Date:   ${p.date}`,
+      `Patient: Anil Sharma (M-42)`,
+      '',
+      'MEDICINES:',
+      ...p.medicines.map((m) => `  • ${m}`),
+      '',
+      `DOCTOR'S NOTES: ${p.notes}`,
+      '',
+      '================================',
+      'Jeevan Hospital, Kondagaon, Chhattisgarh',
+      'Ph: 07742-222100 | Emergency: 102 / 108',
+    ]
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `JeevanHospital_Prescription_${p.doctor.replace(/\s|\.+/g, '_')}_${p.date}.txt`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  }
+
+  const downloadReport = (rep: PatientReport) => {
+    const lines = [
+      'JEEVAN HOSPITAL, KON DAGAON',
+      `Diagnostic Report: ${rep.type}`,
+      '================================',
+      `Category: ${rep.category}`,
+      `Date:     ${rep.date}`,
+      `Patient:  Anil Sharma (M-42)`,
+      '',
+      'RESULTS:',
+      '  [Report image and values available in this file placeholder.]',
+      '  For the full report, please visit the hospital or call reception.',
+      '',
+      'Verified & published by Jeevan Hospital Pathology Lab.',
+      '',
+      '================================',
+      'Jeevan Hospital, Kondagaon, Chhattisgarh',
+      'Ph: 07742-222100 | Emergency: 102 / 108',
+    ]
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `JeevanHospital_Report_${rep.id}_${rep.date}.txt`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  }
+
   const pendingAmount = invoicList
     .filter((i) => i.status === 'pending')
     .reduce((s, i) => s + i.amount, 0)
@@ -247,7 +306,10 @@ export default function PatientPortal() {
                 <div className="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 text-xs text-amber-800">
                   <strong>Doctor's Instructions:</strong> {p.notes}
                 </div>
-                <button className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 transition">
+                <button
+                  onClick={() => downloadPrescription(p)}
+                  className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 transition"
+                >
                   <DownloadIcon size={14} /> Print / Download E-Prescription
                 </button>
               </div>
@@ -279,7 +341,10 @@ export default function PatientPortal() {
                     </div>
                   </div>
                   {rep.status === 'available' ? (
-                    <button className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-5 py-2.5 rounded-xl flex items-center gap-1.5 transition shrink-0">
+                    <button
+                      onClick={() => downloadReport(rep)}
+                      className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-5 py-2.5 rounded-xl flex items-center gap-1.5 transition shrink-0"
+                    >
                       <DownloadIcon size={14} /> Download Report
                     </button>
                   ) : (

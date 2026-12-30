@@ -13,7 +13,10 @@ import {
   StethoscopeIcon,
   PlusIcon,
   TrashIcon,
+  SearchIcon,
+  DownloadIcon,
 } from '@/components/icons/MedicalIcons'
+import { MEDICINE_LIBRARY, MEDICINE_CATEGORIES, type Medicine } from '@/lib/medicineLibrary'
 
 interface DoctorQueuePatient {
   token: number
@@ -120,6 +123,30 @@ export default function DoctorPanel() {
   ])
   const [newRx, setNewRx] = useState({ name: '', dosage: '', frequency: 'OD (once daily)', duration: '7 days', instructions: 'After food' })
 
+  // Medicine library picker state
+  const [libSearch, setLibSearch] = useState('')
+  const [libCategory, setLibCategory] = useState('All')
+
+  const libraryResults = useMemo(() => {
+    const q = libSearch.trim().toLowerCase()
+    return MEDICINE_LIBRARY.filter((m) => {
+      const matchesCat = libCategory === 'All' || m.category === libCategory
+      const matchesQ = !q || m.name.toLowerCase().includes(q)
+      return matchesCat && matchesQ
+    })
+  }, [libSearch, libCategory])
+
+  const pickFromLibrary = (med: Medicine) => {
+    setNewRx({
+      name: med.name,
+      dosage: med.defaultDosage,
+      frequency: med.defaultFrequency,
+      duration: med.defaultDuration,
+      instructions: 'After food',
+    })
+    setLibSearch('')
+  }
+
   // Diagnostic Orders state
   const [selectedOrders, setSelectedOrders] = useState<string[]>(['d2', 'd6'])
   const [savedSuccess, setSavedSuccess] = useState<string | null>(null)
@@ -157,6 +184,36 @@ export default function DoctorPanel() {
 
   const removePrescriptionItem = (id: string) => {
     setRxList((prev) => prev.filter((item) => item.id !== id))
+  }
+
+  const downloadPrescription = () => {
+    if (!activePatient || rxList.length === 0) return
+    const lines = [
+      'JEEVAN HOSPITAL, KON DAGAON',
+      'E-Prescription',
+      '================================',
+      `Doctor:  Dr. Suman Nag (Cardiology / General Medicine)`,
+      `Patient: ${activePatient.name} (Token #${activePatient.token})`,
+      `Date:    ${new Date().toISOString().slice(0, 10)}`,
+      '',
+      'MEDICINES:',
+      ...rxList.map((r) => `  • ${r.name} ${r.dosage} — ${r.frequency}, ${r.duration} (${r.instructions})`),
+      '',
+      `DIAGNOSIS: ${diagnosis}`,
+      '',
+      '================================',
+      'Jeevan Hospital, Kondagaon, Chhattisgarh',
+      'Ph: 07742-222100 | Emergency: 102 / 108',
+    ]
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `JeevanHospital_Prescription_Token${activePatient.token}_${activePatient.name.replace(/\s/g, '_')}.txt`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
   }
 
   const toggleOrder = (id: string) => {
@@ -427,6 +484,63 @@ export default function DoctorPanel() {
             </div>
           </div>
 
+          <div className="bg-white border border-teal-200 rounded-2xl shadow-sm overflow-hidden">
+            <div className="px-5 py-4 bg-teal-50 border-b border-teal-100">
+              <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <SearchIcon size={16} className="text-teal-600" />
+                Medicine Library
+                <span className="text-xs font-semibold text-slate-500">({libraryResults.length} of {MEDICINE_LIBRARY.length})</span>
+              </h4>
+              <p className="text-xs text-slate-500 mt-0.5">Click any medicine to auto-fill dosage, frequency and duration in the form above.</p>
+              <div className="mt-3 flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <SearchIcon size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Search medicines (e.g. Paracetamol)…"
+                    value={libSearch}
+                    onChange={(e) => setLibSearch(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-teal-500 outline-none"
+                  />
+                </div>
+                <select
+                  value={libCategory}
+                  onChange={(e) => setLibCategory(e.target.value)}
+                  className="px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none"
+                >
+                  <option value="All">All Categories</option>
+                  {MEDICINE_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+              {libraryResults.length === 0 ? (
+                <div className="px-5 py-8 text-center text-sm text-slate-500">No medicines match "{libSearch}" in this category.</div>
+              ) : (
+                libraryResults.map((med) => (
+                  <button
+                    key={med.name}
+                    onClick={() => pickFromLibrary(med)}
+                    className="w-full px-5 py-3 flex items-center justify-between gap-3 hover:bg-teal-50 text-left transition group"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <PillIcon size={18} className="text-teal-600 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900 text-sm truncate">{med.name}</p>
+                        <p className="text-xs text-slate-500 mt-0.5 truncate">
+                          {med.category} · ₹{med.pricePerUnit}/unit · Default: {med.defaultDosage}, {med.defaultFrequency}, {med.defaultDuration}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-xs font-bold text-teal-600 group-hover:underline shrink-0">Select</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
               <h4 className="font-bold text-slate-900 text-sm">Active E-Prescription Medication List</h4>
@@ -453,6 +567,14 @@ export default function DoctorPanel() {
               ))}
             </div>
           </div>
+
+          <button
+            onClick={downloadPrescription}
+            disabled={rxList.length === 0}
+            className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm py-4 rounded-2xl flex items-center justify-center gap-2 transition shadow-sm"
+          >
+            <DownloadIcon size={16} /> Download / Print E-Prescription
+          </button>
         </div>
       )}
 
