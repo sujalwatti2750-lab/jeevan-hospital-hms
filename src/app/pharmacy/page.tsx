@@ -201,7 +201,7 @@ export default function PharmacyPanel() {
                     {rx.status === 'pending' ? (
                       <button
                         onClick={() => markDispensed(rx)}
-                        className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl transition shrink-0"
+                        className="bg-lime-500 hover:bg-lime-600 text-slate-950 text-xs font-bold px-5 py-2.5 rounded-xl transition shrink-0"
                       >
                         Verify & Dispense
                       </button>
@@ -296,7 +296,7 @@ export default function PharmacyPanel() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search medicine / batch..."
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-lime-500 outline-none"
               />
             </div>
             <div className="flex gap-3 text-xs">

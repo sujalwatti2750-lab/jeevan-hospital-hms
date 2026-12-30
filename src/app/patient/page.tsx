@@ -51,6 +51,15 @@ interface PatientInvoice {
   method: string
 }
 
+interface PatientFeedback {
+  id: string
+  appointmentId: string
+  rating: number
+  comment: string
+  date: string
+  doctor: string
+}
+
 const APPTS: PatientAppointment[] = [
   {
     id: 'apt1',
@@ -231,11 +240,40 @@ export default function PatientPortal() {
     if (pending) payInvoice(pending.id)
   }
 
+  // Patient feedback state
+  const [feedbackList, setFeedbackList] = useState<PatientFeedback[]>([])
+  const [feedbackForm, setFeedbackForm] = useState({
+    appointmentId: apptList.find(a => a.status === 'completed')?.id || '',
+    doctor: '',
+    rating: 0,
+    comment: ''
+  })
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false)
+
+  const completedAppointments = apptList.filter(a => a.status === 'completed')
+
+  const handleFeedbackSubmit = () => {
+    if (!feedbackForm.doctor || feedbackForm.rating === 0) return
+    const newFeedback: PatientFeedback = {
+      id: `fb-${Date.now()}`,
+      appointmentId: feedbackForm.appointmentId,
+      doctor: feedbackForm.doctor,
+      rating: feedbackForm.rating,
+      comment: feedbackForm.comment,
+      date: new Date().toISOString().split('T')[0]
+    }
+    setFeedbackList([newFeedback, ...feedbackList])
+    setFeedbackSubmitted(true)
+    setFeedbackForm({ appointmentId: '', doctor: '', rating: 0, comment: '' })
+    setTimeout(() => setFeedbackSubmitted(false), 4000)
+  }
+
   const tabs = [
     { id: 'appointments', label: 'Appointments & Tokens' },
     { id: 'prescriptions', label: 'Prescriptions' },
     { id: 'reports', label: 'Diagnostic Reports' },
     { id: 'invoices', label: 'Invoices & Payments' },
+    { id: 'feedback', label: 'Patient Feedback' },
   ]
 
   return (
@@ -286,7 +324,7 @@ export default function PatientPortal() {
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Date</label>
-                <input type="date" value={booking.date} onChange={(e) => setBooking({ ...booking, date: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                <input type="date" value={booking.date} onChange={(e) => setBooking({ ...booking, date: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 outline-none" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Time</label>
@@ -298,10 +336,10 @@ export default function PatientPortal() {
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Reason for visit</label>
-                <input value={booking.reason} onChange={(e) => setBooking({ ...booking, reason: e.target.value })} placeholder="e.g. chest pain, follow-up, sugar check" className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                <input value={booking.reason} onChange={(e) => setBooking({ ...booking, reason: e.target.value })} placeholder="e.g. chest pain, follow-up, sugar check" className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 outline-none" />
               </div>
               <div className="sm:col-span-2">
-                <button onClick={bookAppointment} className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm py-3 rounded-xl flex items-center justify-center gap-2 transition">
+                <button onClick={bookAppointment} className="w-full bg-lime-500 hover:bg-lime-600 text-slate-950 font-bold text-sm py-3 rounded-xl flex items-center justify-center gap-2 transition">
                   <CalendarIcon size={16} /> Confirm Booking
                 </button>
               </div>
@@ -323,7 +361,7 @@ export default function PatientPortal() {
               </div>
               <button
                 onClick={payNow}
-                className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-6 py-3 rounded-xl shadow-sm transition"
+                className="bg-lime-500 hover:bg-lime-600 text-slate-950 text-xs font-bold px-6 py-3 rounded-xl shadow-sm transition"
               >
                 Pay ₹{pendingAmount.toLocaleString('en-IN')} Now
               </button>
@@ -486,7 +524,7 @@ export default function PatientPortal() {
                           setPayingInvoice(inv.id)
                           setTab('invoices')
                         }}
-                        className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition shrink-0"
+                        className="bg-lime-500 hover:bg-lime-600 text-slate-950 text-xs font-bold px-4 py-2 rounded-xl transition shrink-0"
                       >
                         Pay Now
                       </button>
@@ -500,6 +538,124 @@ export default function PatientPortal() {
               ))}
             </div>
           </div>
+        </div>
+      )}
+
+      {tab === 'feedback' && (
+        <div className="max-w-2xl space-y-6">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center">
+                <HeartPulseIcon size={20} className="text-teal-600" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900">Patient Feedback</h3>
+                <p className="text-xs text-slate-500">Help us improve after a completed visit. Your feedback reaches the hospital team directly.</p>
+              </div>
+            </div>
+
+            {feedbackSubmitted && (
+              <div className="mb-4 bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center gap-3">
+                <CheckCircleIcon size={16} className="text-emerald-600" />
+                <p className="text-xs text-emerald-700">Thank you! Your feedback has been submitted to the hospital team.</p>
+              </div>
+            )}
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Select Visit</label>
+                <select
+                  value={feedbackForm.appointmentId}
+                  onChange={(e) => {
+                    const apt = completedAppointments.find(a => a.id === e.target.value)
+                    setFeedbackForm({ ...feedbackForm, appointmentId: e.target.value, doctor: apt?.doctor || '' })
+                  }}
+                  className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-lime-500"
+                >
+                  <option value="">— Choose a completed visit —</option>
+                  {completedAppointments.map((a) => (
+                    <option key={a.id} value={a.id}>{a.doctor} · {a.date} · {a.token}</option>
+                  ))}
+                </select>
+                {completedAppointments.length === 0 && (
+                  <p className="text-xs text-slate-400 mt-1">No completed visits yet — feedback opens once your visit is marked completed.</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-2">Doctor Rating</label>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setFeedbackForm({ ...feedbackForm, rating: star })}
+                      aria-label={`Rate ${star} out of 5`}
+                      className={`text-2xl transition ${star <= feedbackForm.rating ? 'text-amber-400' : 'text-slate-300 hover:text-amber-300'}`}
+                    >
+                      ★
+                    </button>
+                  ))}
+                  {feedbackForm.rating > 0 && (
+                    <span className="ml-2 text-xs font-bold text-slate-500">{['Poor', 'Fair', 'Good', 'Very Good', 'Excellent'][feedbackForm.rating - 1]}</span>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Hospital Facilities & Staff</label>
+                <select
+                  value={feedbackForm.rating > 0 ? feedbackForm.rating : 0}
+                  className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-lime-500"
+                  onChange={(e) => setFeedbackForm({ ...feedbackForm, comment: `${feedbackForm.comment} ${['Poor', 'Fair', 'Good', 'Very Good', 'Excellent'][Number(e.target.value) - 1] || ''}`.trim() })}
+                >
+                  <option value="0">Rate facilities & staff…</option>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>{'★'.repeat(n)}{'☆'.repeat(5 - n)} — {['Poor', 'Fair', 'Good', 'Very Good', 'Excellent'][n - 1]}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Comments (optional)</label>
+                <textarea
+                  value={feedbackForm.comment}
+                  onChange={(e) => setFeedbackForm({ ...feedbackForm, comment: e.target.value })}
+                  rows={3}
+                  placeholder="Share what went well or what we can improve — wait time, staff, treatment, billing…"
+                  className="w-full px-4 py-3 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 outline-none resize-none"
+                />
+              </div>
+
+              <button
+                onClick={handleFeedbackSubmit}
+                disabled={feedbackForm.rating === 0 || !feedbackForm.appointmentId}
+                className="w-full bg-lime-500 hover:bg-lime-600 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold py-3 rounded-xl flex items-center justify-center gap-2 transition"
+              >
+                <CheckCircleIcon size={16} /> Submit Feedback
+              </button>
+            </div>
+          </div>
+
+          {feedbackList.length > 0 && (
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+              <div className="px-5 py-4 border-b border-slate-100">
+                <h3 className="font-bold text-slate-900 text-sm">Your Previous Feedback</h3>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {feedbackList.map((fb) => (
+                  <div key={fb.id} className="px-5 py-3.5">
+                    <div className="flex items-center justify-between">
+                      <p className="font-bold text-sm text-slate-900">{fb.doctor}</p>
+                      <span className="text-xs font-bold text-amber-500">{'★'.repeat(fb.rating)}{'☆'.repeat(5 - fb.rating)}</span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">{fb.date} · Token {fb.appointmentId}</p>
+                    {fb.comment && <p className="text-xs text-slate-600 mt-1.5 bg-slate-50 rounded-lg px-3 py-2">{fb.comment}</p>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </StaffShell>

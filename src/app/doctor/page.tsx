@@ -393,7 +393,7 @@ export default function DoctorPanel() {
                   value={chiefComplaint}
                   onChange={(e) => setChiefComplaint(e.target.value)}
                   placeholder="Record symptoms, duration, and patient history..."
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none resize-none"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 focus:border-lime-500 outline-none resize-none"
                 />
               </div>
 
@@ -406,7 +406,7 @@ export default function DoctorPanel() {
                   value={diagnosis}
                   onChange={(e) => setDiagnosis(e.target.value)}
                   placeholder="ICD-10 / Clinical diagnosis"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none font-semibold text-slate-900"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 focus:border-lime-500 outline-none font-semibold text-slate-900"
                 />
               </div>
 
@@ -419,7 +419,7 @@ export default function DoctorPanel() {
                   value={clinicalNotes}
                   onChange={(e) => setClinicalNotes(e.target.value)}
                   placeholder="Systemic examination findings, advice & lifestyle instructions..."
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none resize-none"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 focus:border-lime-500 outline-none resize-none"
                 />
               </div>
             </div>
@@ -450,7 +450,7 @@ export default function DoctorPanel() {
                     type="date"
                     value={followUpDate}
                     onChange={(e) => setFollowUpDate(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-teal-500"
+                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-lime-500"
                   />
                 </div>
               </div>
@@ -458,7 +458,7 @@ export default function DoctorPanel() {
 
             <button
               onClick={finishConsultation}
-              className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3.5 rounded-xl shadow-md flex items-center justify-center gap-2 transition"
+              className="w-full bg-lime-500 hover:bg-lime-600 text-slate-950 font-bold py-3.5 rounded-xl shadow-md flex items-center justify-center gap-2 transition"
             >
               <CheckCircleIcon size={18} /> Complete Consultation & Sign EMR
             </button>
@@ -478,14 +478,14 @@ export default function DoctorPanel() {
                 placeholder="Medicine Name (e.g. Tab. Paracetamol)"
                 value={newRx.name}
                 onChange={(e) => setNewRx({ ...newRx, name: e.target.value })}
-                className="sm:col-span-2 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
+                className="sm:col-span-2 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 outline-none"
               />
               <input
                 type="text"
                 placeholder="Dosage (e.g. 500mg)"
                 value={newRx.dosage}
                 onChange={(e) => setNewRx({ ...newRx, dosage: e.target.value })}
-                className="px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
+                className="px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 outline-none"
               />
               <select
                 value={newRx.frequency}
@@ -503,7 +503,7 @@ export default function DoctorPanel() {
                 placeholder="Duration (e.g. 5 days)"
                 value={newRx.duration}
                 onChange={(e) => setNewRx({ ...newRx, duration: e.target.value })}
-                className="px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none"
+                className="px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 outline-none"
               />
             </div>
             <div className="mt-3 flex items-center justify-between gap-3">
@@ -512,7 +512,7 @@ export default function DoctorPanel() {
                 placeholder="Instructions (e.g. After meals with warm water)"
                 value={newRx.instructions}
                 onChange={(e) => setNewRx({ ...newRx, instructions: e.target.value })}
-                className="flex-1 px-4 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
+                className="flex-1 px-4 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-lime-500 outline-none"
               />
               <button
                 onClick={addPrescriptionItem}
@@ -539,7 +539,7 @@ export default function DoctorPanel() {
                     placeholder="Search medicines (e.g. Paracetamol)…"
                     value={libSearch}
                     onChange={(e) => setLibSearch(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-teal-500 outline-none"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-lime-500 outline-none"
                   />
                 </div>
                 <select
@@ -610,7 +610,7 @@ export default function DoctorPanel() {
           <button
             onClick={downloadPrescription}
             disabled={rxList.length === 0}
-            className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm py-4 rounded-2xl flex items-center justify-center gap-2 transition shadow-sm"
+            className="w-full bg-lime-500 hover:bg-lime-600 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold text-sm py-4 rounded-2xl flex items-center justify-center gap-2 transition shadow-sm"
           >
             <DownloadIcon size={16} /> Download / Print E-Prescription
           </button>

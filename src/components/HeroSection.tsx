@@ -54,10 +54,10 @@ export default function HeroSection() {
                 EMERGENCY: 797449 5288
               </a>
               <a
-                href="#departments"
-                className="inline-flex items-center justify-center gap-3 bg-white border-2 border-slate-200 hover:border-teal-600 hover:text-teal-600 text-slate-700 px-8 py-4 rounded-full font-black text-sm transition-all active:scale-95"
+                href="#appointment-booking"
+                className="inline-flex items-center justify-center gap-3 bg-lime-600 hover:bg-lime-700 text-white px-8 py-4 rounded-full font-black text-sm transition-all shadow-lg shadow-lime-200/50 active:scale-95"
               >
-                EXPLORE SERVICES
+                BOOK APPOINTMENT
               </a>
             </div>
 

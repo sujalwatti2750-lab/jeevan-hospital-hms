@@ -648,11 +648,20 @@ export default function AdminPanel() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Full Name</label>
-                  <input value={regName} onChange={(e) => setRegName(e.target.value)} placeholder={regRole === 'bed' ? 'e.g. GEN-05' : 'e.g. Dr. Anjali Rao'} className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                  <input value={regName} onChange={(e) => setRegName(e.target.value)} placeholder={
+                    regRole === 'bed' ? 'e.g. GEN-05' :
+                    regRole === 'doctor' ? 'e.g. Dr. Anjali Rao' :
+                    regRole === 'nurse' ? 'e.g. Priya Verma' :
+                    regRole === 'receptionist' ? 'e.g. Anjali Rao' :
+                    regRole === 'pharmacist' ? 'e.g. Vijay Patel' :
+                    regRole === 'wardboy' ? 'e.g. Mohan Das' :
+                    regRole === 'worker' ? 'e.g. Sita Rai' :
+                    'e.g. Patient Name'
+                  } className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">
-                    {regRole === 'doctor' ? 'Department' : regRole === 'nurse' ? 'Ward / Post' : regRole === 'bed' ? 'Ward' : 'Patient MR No.'}
+                    {regRole === 'doctor' ? 'Department' : regRole === 'nurse' ? 'Ward / Post' : regRole === 'bed' ? 'Ward' : regRole === 'patient' ? 'Patient ID / MR No.' : regRole === 'receptionist' ? 'Desk / Post' : regRole === 'pharmacist' ? 'Pharmacy Section' : regRole === 'wardboy' ? 'Ward' : regRole === 'worker' ? 'Area (e.g. Housekeeping)' : 'Notes'}
                   </label>
                   <input value={regMeta} onChange={(e) => setRegMeta(e.target.value)} placeholder="e.g. Cardiology" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
                 </div>
@@ -676,7 +685,17 @@ export default function AdminPanel() {
                   </div>
                 </div>
                 <button onClick={addRegistryEntry} className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 transition">
-                  <PlusIcon size={14} /> Add {regRole === 'bed' ? 'Bed' : regRole.charAt(0).toUpperCase() + regRole.slice(1)}
+                  <PlusIcon size={14} /> Add {
+                    regRole === 'doctor' ? 'Doctor' :
+                    regRole === 'nurse' ? 'Nurse' :
+                    regRole === 'receptionist' ? 'Receptionist' :
+                    regRole === 'pharmacist' ? 'Pharmacist' :
+                    regRole === 'wardboy' ? 'Wardboy' :
+                    regRole === 'worker' ? 'Worker' :
+                    regRole === 'bed' ? 'Bed' :
+                    regRole === 'patient' ? 'Patient' :
+                    regRole.charAt(0).toUpperCase() + regRole.slice(1)
+                  }
                 </button>
                 <p className="text-[11px] text-slate-400">
                   A unique ID ({makeUniqueId(regRole, registry)}) is assigned automatically. It stays unverified until you mark it verified below — only verified IDs can sign in.
@@ -699,6 +718,10 @@ export default function AdminPanel() {
                     <option value="all">All</option>
                     <option value="doctor">Doctors</option>
                     <option value="nurse">Nurses</option>
+                    <option value="receptionist">Receptionists</option>
+                    <option value="pharmacist">Pharmacists</option>
+                    <option value="wardboy">Wardboys</option>
+                    <option value="worker">Workers</option>
                     <option value="patient">Patients</option>
                     <option value="bed">Beds</option>
                   </select>

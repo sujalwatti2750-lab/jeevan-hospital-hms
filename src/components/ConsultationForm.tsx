@@ -149,7 +149,7 @@ export default function ConsultationForm() {
       <button
         type="submit"
         disabled={isPending}
-        className="w-full bg-slate-900 hover:bg-teal-700 disabled:opacity-40 text-white font-black text-sm py-4 rounded-xl transition-all shadow-lg active:scale-[0.99] flex items-center justify-center gap-2"
+        className="w-full bg-lime-600 hover:bg-lime-700 disabled:opacity-40 text-white font-black text-sm py-4 rounded-xl transition-all shadow-lg active:scale-[0.99] flex items-center justify-center gap-2"
       >
         {isPending ? 'Processing…' : 'CONFIRM APPOINTMENT'}
       </button>

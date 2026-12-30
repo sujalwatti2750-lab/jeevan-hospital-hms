@@ -262,7 +262,7 @@ export default function ReceptionPanel() {
               )}
             </div>
             <div className="flex gap-2">
-              <button onClick={callNext} className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg flex items-center gap-2 transition">
+              <button onClick={callNext} className="bg-lime-500 hover:bg-lime-600 text-slate-950 text-xs font-bold px-4 py-2.5 rounded-lg flex items-center gap-2 transition">
                 <SpeakerIcon size={14} /> Call Next
               </button>
               <button onClick={markNoShow} className="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 text-xs font-bold px-4 py-2.5 rounded-lg flex items-center gap-2 transition">
@@ -369,19 +369,19 @@ export default function ReceptionPanel() {
               <div className="grid grid-cols-2 gap-3 mt-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">BP (mmHg)</label>
-                  <input value={vForm.bp} onChange={(e) => setVForm({ ...vForm, bp: e.target.value })} placeholder="120/80" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                  <input value={vForm.bp} onChange={(e) => setVForm({ ...vForm, bp: e.target.value })} placeholder="120/80" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 outline-none" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Pulse (bpm)</label>
-                  <input value={vForm.pulse} onChange={(e) => setVForm({ ...vForm, pulse: e.target.value })} placeholder="72" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                  <input value={vForm.pulse} onChange={(e) => setVForm({ ...vForm, pulse: e.target.value })} placeholder="72" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 outline-none" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">SpO2 (%)</label>
-                  <input value={vForm.spo2} onChange={(e) => setVForm({ ...vForm, spo2: e.target.value })} placeholder="97" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                  <input value={vForm.spo2} onChange={(e) => setVForm({ ...vForm, spo2: e.target.value })} placeholder="97" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 outline-none" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Temp (°F)</label>
-                  <input value={vForm.temp} onChange={(e) => setVForm({ ...vForm, temp: e.target.value })} placeholder="98.6" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                  <input value={vForm.temp} onChange={(e) => setVForm({ ...vForm, temp: e.target.value })} placeholder="98.6" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 outline-none" />
                 </div>
               </div>
 
@@ -405,7 +405,7 @@ export default function ReceptionPanel() {
 
               <div className="mt-4">
                 <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Notes (optional)</label>
-                <input value={vForm.notes} onChange={(e) => setVForm({ ...vForm, notes: e.target.value })} placeholder="e.g. dizziness on standing" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                <input value={vForm.notes} onChange={(e) => setVForm({ ...vForm, notes: e.target.value })} placeholder="e.g. dizziness on standing" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 outline-none" />
               </div>
 
               <button onClick={saveVitals} className="mt-5 w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2 transition">
@@ -465,16 +465,16 @@ export default function ReceptionPanel() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Full Name</label>
-                <input value={walkIn.name} onChange={(e) => setWalkIn({ ...walkIn, name: e.target.value })} placeholder="Patient name" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none" />
+                <input value={walkIn.name} onChange={(e) => setWalkIn({ ...walkIn, name: e.target.value })} placeholder="Patient name" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 focus:border-lime-500 outline-none" />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Phone</label>
-                <input value={walkIn.phone} onChange={(e) => setWalkIn({ ...walkIn, phone: e.target.value })} placeholder="10-digit mobile" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none" />
+                <input value={walkIn.phone} onChange={(e) => setWalkIn({ ...walkIn, phone: e.target.value })} placeholder="10-digit mobile" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 focus:border-lime-500 outline-none" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Age</label>
-                  <input value={walkIn.age} onChange={(e) => setWalkIn({ ...walkIn, age: e.target.value })} placeholder="e.g. 42" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none" />
+                  <input value={walkIn.age} onChange={(e) => setWalkIn({ ...walkIn, age: e.target.value })} placeholder="e.g. 42" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-lime-500 focus:border-lime-500 outline-none" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Gender</label>
@@ -501,7 +501,7 @@ export default function ReceptionPanel() {
                 </select>
               </div>
             </div>
-            <button onClick={registerWalkIn} className="mt-5 w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2 transition">
+            <button onClick={registerWalkIn} className="mt-5 w-full bg-lime-500 hover:bg-lime-600 text-slate-950 font-bold py-3 rounded-xl flex items-center justify-center gap-2 transition">
               <CalendarIcon size={18} /> Issue Token & Register
             </button>
           </div>

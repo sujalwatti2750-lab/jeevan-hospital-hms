@@ -245,7 +245,7 @@ export default function LabPanel() {
                     ) : o.status === 'pending' ? (
                       <button
                         onClick={() => markProcessing(o.id)}
-                        className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition"
+                        className="bg-lime-500 hover:bg-lime-600 text-slate-950 text-xs font-bold px-4 py-2.5 rounded-xl transition"
                       >
                         Start Processing
                       </button>
@@ -286,7 +286,7 @@ export default function LabPanel() {
                   value={labFindings}
                   onChange={(e) => setLabFindings(e.target.value)}
                   placeholder="Enter test result values, biological reference intervals, and radiologist/pathologist comments..."
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:ring-2 focus:ring-teal-500 outline-none"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:ring-2 focus:ring-lime-500 outline-none"
                 />
               </div>
 
@@ -297,7 +297,7 @@ export default function LabPanel() {
                     const order = orders.find((o) => o.id === publishingOrderId)
                     if (order) publishReport(order)
                   }}
-                  className="bg-teal-600 hover:bg-teal-700 text-white font-bold px-6 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-sm transition"
+                  className="bg-lime-500 hover:bg-lime-600 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-sm transition"
                 >
                   <UploadIcon size={14} /> Publish Report to Patient EMR
                 </button>
