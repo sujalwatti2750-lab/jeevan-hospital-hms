@@ -10,6 +10,8 @@ import {
   SearchIcon,
   UploadIcon,
   CheckCircleIcon,
+  MegaphoneIcon,
+  ImageIcon,
 } from '@/components/icons/MedicalIcons'
 import {
   getRegistry,
@@ -19,6 +21,16 @@ import {
   type RegistryEntry,
   type RegistryRole,
 } from '@/lib/registry'
+
+interface GalleryImage {
+  url: string
+  caption: string
+  uploadedBy: string
+  uploadedAt: string
+}
+
+
+const ADMIN_ID = 'ADM-001'
 
 type AdmStatus = 'admitted' | 'critical' | 'stable' | 'discharged'
 
@@ -106,11 +118,31 @@ export default function AdminPanel() {
   const [regName, setRegName] = useState('')
   const [regMeta, setRegMeta] = useState('')
   const [regPhoto, setRegPhoto] = useState('')
+  const [regPassword, setRegPassword] = useState('')
+  const [regPhone, setRegPhone] = useState('')
   const [regSearch, setRegSearch] = useState('')
   const [registryMsg, setRegistryMsg] = useState<string | null>(null)
 
+  // Broadcast state
+  const [broadcastMessage, setBroadcastMessage] = useState('')
+  const [broadcastSuccess, setBroadcastSuccess] = useState<string | null>(null)
+
+  // Gallery state
+  const [galleryImages, setGalleryImages] = useState<GalleryImage[]>([])
+  const [galleryFile, setGalleryFile] = useState<File | null>(null)
+  const [galleryCaption, setGalleryCaption] = useState('')
+
   useEffect(() => {
     setRegistry(getRegistry())
+  }, [])
+
+  useEffect(() => {
+    const saved = localStorage.getItem('jeevan_gallery')
+    if (saved) {
+      try {
+        setGalleryImages(JSON.parse(saved))
+      } catch {}
+    }
   }, [])
 
   const addRegistryEntry = () => {
@@ -118,6 +150,7 @@ export default function AdminPanel() {
       setRegistryMsg('Enter a name to add.')
       return
     }
+    const nowStr = now ? now.toISOString() : new Date().toISOString()
     const next = [
       ...registry,
       {
@@ -127,7 +160,13 @@ export default function AdminPanel() {
         photo: regPhoto,
         verified: false,
         meta: regMeta.trim() || undefined,
+        phone: regPhone.trim() || undefined,
+        password: regPassword.trim() || undefined,
         createdAt: now ? now.toISOString().slice(0, 10) : '',
+        isPresent: true,
+        callToken: `CALL-${String(registry.length + 1).padStart(3, '0')}`,
+        createdBy: ADMIN_ID,
+        updatedAt: nowStr,
       },
     ]
     setRegistry(next)
@@ -135,6 +174,8 @@ export default function AdminPanel() {
     setRegName('')
     setRegMeta('')
     setRegPhoto('')
+    setRegPassword('')
+    setRegPhone('')
   }
 
   const toggleVerified = (id: string) => {
@@ -192,10 +233,38 @@ export default function AdminPanel() {
     { id: 'analytics', label: 'Analytics' },
     { id: 'admissions', label: 'In-Patient Admissions' },
     { id: 'settings', label: 'Clinic Settings' },
+    { id: 'broadcast', label: 'Broadcast' },
+    { id: 'gallery', label: 'Gallery' },
     { id: 'masters', label: 'Masters (Dept/Doctor/Service)' },
     { id: 'staff', label: 'Registry (Doc/Nurse/Patient/Bed)' },
     { id: 'audit', label: 'Audit Logs' },
   ]
+
+  const handleGalleryUpload = () => {
+    if (!galleryFile) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const newImage: GalleryImage = {
+        url: reader.result as string,
+        caption: galleryCaption,
+        uploadedBy: 'Admin',
+        uploadedAt: new Date().toISOString(),
+      }
+      const updated = [...galleryImages, newImage]
+      setGalleryImages(updated)
+      localStorage.setItem('jeevan_gallery', JSON.stringify(updated))
+      setGalleryFile(null)
+      setGalleryCaption('')
+    }
+    reader.readAsDataURL(galleryFile)
+  }
+
+  const sendBroadcast = () => {
+    if (!broadcastMessage.trim()) return
+    setBroadcastSuccess(`Broadcast sent: "${broadcastMessage}" to all connected patients.`)
+    setBroadcastMessage('')
+    setTimeout(() => setBroadcastSuccess(null), 3000)
+  }
 
   return (
     <StaffShell
@@ -396,6 +465,125 @@ export default function AdminPanel() {
         </div>
       )}
 
+      {tab === 'broadcast' && (
+        <div className="space-y-6">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6">
+            <h3 className="font-bold text-slate-900 mb-4 flex items-center gap-2">
+              <MegaphoneIcon size={18} className="text-teal-600" />
+              Broadcast to Patients
+            </h3>
+            <p className="text-xs text-slate-500 mb-4">Send announcements to all patients in the OPD queue.</p>
+
+            {broadcastSuccess && (
+              <div className="mb-4 bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center gap-3">
+                <CheckCircleIcon size={16} className="text-emerald-600" />
+                <p className="text-xs text-emerald-700">{broadcastSuccess}</p>
+              </div>
+            )}
+
+            <textarea
+              value={broadcastMessage}
+              onChange={(e) => setBroadcastMessage(e.target.value)}
+              placeholder="Enter broadcast message (e.g., Emergency shutdown notice, doctor change announcements, etc.)..."
+              rows={4}
+              className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none resize-none"
+            />
+            <button
+              onClick={sendBroadcast}
+              disabled={!broadcastMessage.trim()}
+              className="mt-4 w-full sm:w-auto bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white font-bold px-6 py-3 rounded-xl transition flex items-center justify-center gap-2"
+            >
+              <MegaphoneIcon size={16} /> Send Broadcast
+            </button>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl p-5">
+            <h4 className="font-bold text-slate-900 mb-3 text-sm">Recent Broadcasts</h4>
+            <div className="space-y-3 text-sm">
+              <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl">
+                <p className="font-bold text-slate-900">Dr. Suman Nag - Cardiology</p>
+                <p className="text-xs text-slate-500 mt-1">Oxygen concentrators available for pickup from O2 supply room</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'gallery' && (
+        <div className="space-y-6">
+          <div className="bg-white border border-slate-200 rounded-2xl p-5">
+            <h3 className="font-bold text-slate-900 mb-4 flex items-center gap-2">
+              <ImageIcon size={18} className="text-teal-600" />
+              Hospital Gallery
+            </h3>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+              {galleryImages.length === 0 ? (
+                <p className="text-xs text-slate-400 col-span-full">No images uploaded yet.</p>
+              ) : (
+                galleryImages.slice(-12).reverse().map((img, idx) => (
+                  <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border border-slate-200">
+                    <img src={img.url} alt={img.caption} className="w-full h-full object-cover" />
+                    {img.caption && (
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-3 py-2">
+                        <p className="text-xs text-white">{img.caption}</p>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-slate-100">
+              <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-2">Upload New Image</label>
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-2 text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200 px-3 py-2 rounded-lg cursor-pointer hover:bg-teal-100 transition">
+                  <UploadIcon size={14} />
+                  Choose File
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file) {
+                        setGalleryFile(file)
+                        setGalleryCaption('')
+                      }
+                    }}
+                  />
+                </label>
+                {galleryFile && (
+                  <span className="text-xs text-slate-600">{galleryFile.name}</span>
+                )}
+              </div>
+
+              {galleryFile && (
+                <div className="mt-3">
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Caption (optional)</label>
+                  <input
+                    type="text"
+                    value={galleryCaption}
+                    onChange={(e) => setGalleryCaption(e.target.value)}
+                    placeholder="Image description..."
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"
+                  />
+                </div>
+              )}
+
+              {galleryFile && (
+                <button
+                  onClick={handleGalleryUpload}
+                  className="mt-3 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-lg transition flex items-center gap-2"
+                >
+                  <PlusIcon size={14} /> Upload Image
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {tab === 'masters' && (
         <div className="space-y-4">
           <div className="bg-white border border-slate-200 rounded-2xl p-5">
@@ -450,6 +638,10 @@ export default function AdminPanel() {
                   <select value={regRole} onChange={(e) => setRegRole(e.target.value as RegistryRole)} className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm bg-white outline-none">
                     <option value="doctor">Doctor</option>
                     <option value="nurse">Nurse</option>
+                    <option value="receptionist">Receptionist</option>
+                    <option value="pharmacist">Pharmacist</option>
+                    <option value="wardboy">Wardboy</option>
+                    <option value="worker">Worker</option>
                     <option value="patient">Patient</option>
                     <option value="bed">Bed</option>
                   </select>

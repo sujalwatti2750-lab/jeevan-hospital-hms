@@ -6,6 +6,9 @@
   --teal: #0d9488;
   --navy: #0f172a;
   --emergency: #dc2626;
+  --lime: #84cc16;
+  --lime-dark: #65a34d;
+  --lime-bg: #f0fdf4;
 }
 
 @theme inline {

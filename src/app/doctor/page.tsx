@@ -15,6 +15,8 @@ import {
   TrashIcon,
   SearchIcon,
   DownloadIcon,
+  PhoneCallIcon,
+  ShieldCheckIcon,
 } from '@/components/icons/MedicalIcons'
 import { MEDICINE_LIBRARY, MEDICINE_CATEGORIES, type Medicine } from '@/lib/medicineLibrary'
 
@@ -28,6 +30,8 @@ interface DoctorQueuePatient {
   vitals: { bp: string; pulse: string; temp: string; spo2: string }
   history: string
   status: 'waiting' | 'in_consultation' | 'completed'
+  isPresent?: boolean
+  callToken?: string
 }
 
 interface PrescriptionItem {
@@ -53,44 +57,52 @@ const INITIAL_DOCTOR_QUEUE: DoctorQueuePatient[] = [
     name: 'Anil Sharma',
     age: 42,
     gender: 'Male',
-    phone: '98••• ••210',
+    phone: '984158210',
     dept: 'Cardiology',
     vitals: { bp: '135/88', pulse: '78 bpm', temp: '98.4°F', spo2: '97%' },
     history: 'Known case of Mild Hypertension (2 yrs). Chest tightness on exertion since 3 days.',
     status: 'in_consultation',
+    isPresent: true,
+    callToken: 'CALL-001',
   },
   {
     token: 5,
     name: 'Ramesh Verma',
     age: 55,
     gender: 'Male',
-    phone: '94••• ••876',
+    phone: '94242876',
     dept: 'Diabetes',
     vitals: { bp: '124/80', pulse: '72 bpm', temp: '98.6°F', spo2: '98%' },
     history: 'Type 2 Diabetes mellitus (6 yrs). Routine follow-up & HbA1c check.',
     status: 'waiting',
+    isPresent: true,
+    callToken: 'CALL-002',
   },
   {
     token: 7,
     name: 'Kavita Singh',
     age: 34,
     gender: 'Female',
-    phone: '97••• ••045',
+    phone: '972445045',
     dept: 'Cardiology',
     vitals: { bp: '118/76', pulse: '82 bpm', temp: '98.8°F', spo2: '99%' },
     history: 'Palpitations during evening hours. No prior cardiac history.',
     status: 'waiting',
+    isPresent: false,
+    callToken: 'CALL-003',
   },
   {
     token: 9,
     name: 'Mohan Gupta',
     age: 61,
     gender: 'Male',
-    phone: '90••• ••332',
+    phone: '902244332',
     dept: 'Asthma',
     vitals: { bp: '130/84', pulse: '88 bpm', temp: '99.1°F', spo2: '95%' },
     history: 'Chronic Bronchial Asthma. Wheezing & nocturnal cough.',
     status: 'waiting',
+    isPresent: false,
+    callToken: 'CALL-004',
   },
 ]
 
@@ -240,10 +252,19 @@ export default function DoctorPanel() {
 
   const tabs = [
     { id: 'queue', label: 'My OPD Queue' },
+    { id: 'present', label: 'Who is Present' },
     { id: 'consultation', label: 'Consultation EMR' },
     { id: 'prescription', label: 'E-Prescription Builder' },
     { id: 'orders', label: 'Diagnostic Orders' },
   ]
+
+  const presentStaff = queue.filter(p => p.isPresent)
+  const absentStaff = queue.filter(p => !p.isPresent)
+
+  const callPatient = (token: number, callToken: string) => {
+    // Simulate calling patient - in production would trigger SMS/notification
+    alert(`Calling patient at token #${token}!`)
+  }
 
   return (
     <StaffShell
@@ -602,6 +623,82 @@ export default function DoctorPanel() {
               <UserCheckIcon size={16} /> Release to Pharmacy & Call Next Patient
             </button>
           )}
+        </div>
+      )}
+
+      {tab === 'present' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <StatCard label="Present Today" value={presentStaff.length} accent="teal" />
+            <StatCard label="Not Present" value={absentStaff.length} accent="blue" />
+            <StatCard label="Total Active" value={queue.length} />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-100">
+                <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                  <CheckCircleIcon size={16} className="text-emerald-600" /> Present Staff
+                </h3>
+                <p className="text-xs text-slate-400">{presentStaff.length} staff currently present</p>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {presentStaff.length === 0 ? (
+                  <div className="px-5 py-10 text-center text-sm text-slate-400">No staff marked as present today.</div>
+                ) : (
+                  presentStaff.map((p) => (
+                    <div key={p.token} className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 font-bold text-sm">
+                          {p.name.split(' ').map(n => n[0]).join('')}
+                        </div>
+                        <div>
+                          <p className="font-bold text-sm text-slate-900">{p.name}</p>
+                          <p className="text-xs text-slate-500">{p.dept} · Token #{p.token}</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => callPatient(p.token, p.callToken || '')}
+                        className="p-2 text-teal-600 hover:bg-teal-50 rounded-full transition"
+                        title="Call patient"
+                      >
+                        <PhoneCallIcon size={16} />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-100">
+                <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                  <ShieldCheckIcon size={16} className="text-slate-400" /> Not Present Staff
+                </h3>
+                <p className="text-xs text-slate-400">{absentStaff.length} staff not marked present</p>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {absentStaff.length === 0 ? (
+                  <div className="px-5 py-10 text-center text-sm text-slate-400">All staff are marked as present.</div>
+                ) : (
+                  absentStaff.map((p) => (
+                    <div key={p.token} className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-500 font-bold text-sm">
+                          {p.name.split(' ').map(n => n[0]).join('')}
+                        </div>
+                        <div>
+                          <p className="font-bold text-sm text-slate-900">{p.name}</p>
+                          <p className="text-xs text-slate-500">{p.dept} · Token #{p.token}</p>
+                        </div>
+                      </div>
+                      <span className="text-xs text-slate-500 font-medium">Absent</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

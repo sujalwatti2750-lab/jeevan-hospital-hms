@@ -1,27 +1,35 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { PhoneCallIcon } from '@/components/icons/MedicalIcons'
+import { getRegistry, type RegistryEntry } from '@/lib/registry'
 
-const doctors = [
-  {
-    name: 'Dr. O.P. Nag',
-    role: 'Consultant Physician',
-    qualifications: 'MD Internal Medicine',
-    initial: 'ON',
-    color: 'from-slate-700 to-slate-900',
-  },
-  {
-    name: 'Dr. Suman Nag',
-    role: 'Consultant Cardiologist & Diabetologist',
-    qualifications: 'MD, FACC',
-    initial: 'SN',
-    color: 'from-teal-700 to-slate-900',
-  },
-]
+function initialsOf(name: string): string {
+  return name
+    .replace(/^Dr\.\s*/i, '')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? '')
+    .join('')
+}
 
 export default function DoctorsSection() {
+  const [doctors, setDoctors] = useState<RegistryEntry[]>([])
+
+  useEffect(() => {
+    const registry = getRegistry()
+    const doctorsList = registry.filter(e => e.role === 'doctor' && e.verified)
+    setDoctors(doctorsList)
+  }, [])
+
+  const doctorsList = doctors.length > 0 ? doctors : [
+    { id: 'DOC-001', role: 'doctor' as const, name: 'Dr. O.P. Nag', photo: '', verified: true, meta: 'General Medicine', createdAt: '2026-01-01', password: '1111', phone: '9876543211', email: 'op.nag@jhospital.com', isPresent: true, callToken: 'CALL-002', createdBy: 'system', updatedAt: '2026-01-01' },
+    { id: 'DOC-002', role: 'doctor' as const, name: 'Dr. Suman Nag', photo: '', verified: true, meta: 'Cardiology', createdAt: '2026-01-01', password: '1111', phone: '9876543210', email: 'suman.nag@jhospital.com', isPresent: true, callToken: 'CALL-001', createdBy: 'system', updatedAt: '2026-01-01' },
+  ]
+
   return (
-    <section id="doctors" className="bg-white py-20 border-b border-slate-200">
+    <section id="doctors" className="bg-slate-50 py-20 border-b border-slate-100">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-2xl mx-auto mb-16">
           <span className="text-teal-600 font-black text-xs uppercase tracking-widest">Expert Care</span>
@@ -33,44 +41,48 @@ export default function DoctorsSection() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-          {doctors.map((doc) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+          {doctorsList.map((doc) => (
             <div
-              key={doc.name}
-              className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 group flex flex-col"
+              key={doc.id}
+              className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 group flex"
             >
-              <div className="relative bg-slate-950 h-56 flex items-center justify-center overflow-hidden">
+              <div className="relative bg-slate-900 h-56 flex items-center justify-center overflow-hidden">
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-teal-900/30 via-slate-950 to-slate-950" />
-                <div
-                  className={`relative w-28 h-28 rounded-full bg-gradient-to-br ${doc.color} flex items-center justify-center text-3xl font-black text-white shadow-2xl ring-4 ring-white/10 group-hover:scale-105 transition duration-300`}
-                >
-                  {doc.initial}
+                <div className="relative w-20 h-20 rounded-full overflow-hidden border-4 border-white shadow-2xl ring-4 ring-white/10 group-hover:scale-105 transition duration-300">
+                  {doc.photo ? (
+                    <img src={doc.photo} alt={doc.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="flex items-center justify-center w-full h-full bg-gradient-to-br from-teal-700 to-slate-900 text-2xl font-bold text-white">
+                      {initialsOf(doc.name)}
+                    </div>
+                  )}
                 </div>
-                <div className="absolute top-4 right-4 bg-teal-600/90 backdrop-blur-md text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider">
-                  Senior Consultant
+                <div className="absolute top-4 right-4 bg-teal-600/90 backdrop-blur-md text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">
+                  Senior
                 </div>
               </div>
 
-              <div className="p-8 flex-1 flex flex-col justify-between">
+              <div className="p-5 flex-1 flex flex-col justify-between">
                 <div>
-                  <h3 className="text-xl font-black text-slate-900 mb-1">{doc.name}</h3>
-                  <p className="text-teal-600 text-sm font-bold mb-2">{doc.role}</p>
-                  <p className="text-slate-400 text-xs font-semibold">{doc.qualifications}</p>
+                  <h3 className="text-lg font-black text-slate-900 mb-1">{doc.name}</h3>
+                  <p className="text-teal-600 text-sm font-bold mb-1">{doc.meta}</p>
+                  <p className="text-slate-400 text-xs font-semibold">MD, FACC</p>
                 </div>
 
-                <div className="mt-8 pt-6 border-t border-slate-100 flex items-center gap-3">
+                <div className="mt-4 pt-4 border-t border-slate-100 flex items-center gap-2">
                   <a
                     href="#appointment-booking"
-                    className="flex-1 text-center bg-slate-900 hover:bg-teal-700 text-white text-xs font-black py-3 rounded-xl transition shadow"
+                    className="flex-1 text-center bg-slate-900 hover:bg-teal-700 text-white text-xs font-black py-2.5 rounded-lg transition"
                   >
-                    BOOK OPD APPOINTMENT
+                    BOOK OPD
                   </a>
                   <a
                     href="tel:7974495288"
-                    className="p-3 border border-slate-200 hover:border-teal-600 hover:text-teal-600 rounded-xl text-slate-600 transition"
+                    className="p-2.5 border border-slate-200 hover:border-teal-600 hover:text-teal-600 rounded-lg text-slate-600 transition"
                     aria-label="Call Hospital"
                   >
-                    <PhoneCallIcon size={18} />
+                    <PhoneCallIcon size={16} />
                   </a>
                 </div>
               </div>

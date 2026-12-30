@@ -25,7 +25,8 @@ interface QueuePatient {
   doctor: string
   fee: number
   status: QueueStatus
-  payment: 'pending' | 'paid'
+  payment: 'pending' | 'paid' | 'online'
+  paymentMethod?: 'online' | 'cash'
   time: string
 }
 
@@ -108,6 +109,10 @@ export default function ReceptionPanel() {
   const [walkIn, setWalkIn] = useState({ name: '', age: '', gender: 'Male', phone: '', dept: 'General OPD', doctor: 'Dr. O.P. Nag' })
   const [registered, setRegistered] = useState<string | null>(null)
 
+  // Payment selection for pending patients
+  const [pendingPaymentToken, setPendingPaymentToken] = useState<number | null>(null)
+  const [paymentMethod, setPaymentMethod] = useState<'online' | 'cash'>('cash')
+
   // Vitals & Triage recording
   const [vitals, setVitals] = useState<VitalsRecord[]>([
     { token: 3, name: 'Anil Sharma', bp: '135/88', pulse: '78', spo2: '97', temp: '98.4', triage: 'amber', notes: 'Mild chest tightness on exertion', time: '09:15' },
@@ -161,8 +166,14 @@ export default function ReceptionPanel() {
   }
 
   const collectPayment = (token: number) => {
-    setQueue((prev) => prev.map((q) => (q.token === token ? { ...q, payment: 'paid' } : q)))
-    setInvoices((prev) => prev.map((inv) => (inv.token === token ? { ...inv, status: 'paid' as const, method: 'Cash' } : inv)))
+    const patient = queue.find(q => q.token === token)
+    if (!patient) return
+
+    const method = paymentMethod
+    setQueue((prev) => prev.map((q) => (q.token === token ? { ...q, payment: 'paid', paymentMethod: method } : q)))
+    setInvoices((prev) => prev.map((inv) => (inv.token === token ? { ...inv, status: 'paid' as const, method: method === 'online' ? 'UPI' : 'Cash' } : inv)))
+    setPendingPaymentToken(null)
+    setPaymentMethod('cash')
   }
 
   const callNext = () => {
@@ -283,9 +294,37 @@ export default function ReceptionPanel() {
                   </div>
                   <div className="flex items-center gap-2">
                     {p.payment === 'pending' && (
-                      <button onClick={() => collectPayment(p.token)} className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-full hover:bg-amber-100 transition">
-                        Collect ₹{p.fee}
-                      </button>
+                      pendingPaymentToken === p.token ? (
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={paymentMethod}
+                            onChange={(e) => setPaymentMethod(e.target.value as 'online' | 'cash')}
+                            className="text-xs border border-slate-300 rounded px-2 py-1 bg-white"
+                          >
+                            <option value="cash">Cash</option>
+                            <option value="online">Online (UPI)</option>
+                          </select>
+                          <button
+                            onClick={() => collectPayment(p.token)}
+                            className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-full hover:bg-emerald-100 transition"
+                          >
+                            Mark Paid
+                          </button>
+                          <button
+                            onClick={() => { setPendingPaymentToken(null); setPaymentMethod('cash') }}
+                            className="text-xs text-slate-500 hover:text-red-500"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => { setPendingPaymentToken(p.token); setPaymentMethod('cash') }}
+                          className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-full hover:bg-amber-100 transition"
+                        >
+                          Pay ₹{p.fee}
+                        </button>
+                      )
                     )}
                     {p.status === 'waiting' && p.payment === 'paid' && (
                       <button onClick={() => setStatus(p.token, 'checked_in')} className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1.5 rounded-full hover:bg-blue-100 transition">
