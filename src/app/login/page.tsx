@@ -79,7 +79,12 @@ export default function LoginPage() {
             <button
               key={key}
               type="button"
-              onClick={() => setRole(key)}
+              onClick={() => {
+                setRole(key)
+                if (!isSupabaseConfigured) {
+                  router.push(ROLE_PORTALS[key])
+                }
+              }}
               className={`px-2 py-2 rounded-lg text-xs font-semibold border transition ${
                 role === key
                   ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
@@ -91,50 +96,58 @@ export default function LoginPage() {
           ))}
         </div>
 
-        <form onSubmit={handleLogin} className="space-y-4">
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1">Email</label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="w-full px-4 py-3 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1">Password</label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full px-4 py-3 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
-            />
-          </div>
+        {isSupabaseConfigured ? (
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Email</label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full px-4 py-3 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Password</label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full px-4 py-3 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+              />
+            </div>
 
-          {error && (
-            <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-              {error}
+            {error && (
+              <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-bold py-3 rounded-lg transition"
+            >
+              {loading ? 'Signing in…' : `Sign in as ${ROLE_LABELS[role]}`}
+            </button>
+          </form>
+        ) : (
+          <div className="space-y-4">
+            <button
+              onClick={() => router.push(ROLE_PORTALS[role])}
+              className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-lg transition"
+            >
+              Open {ROLE_LABELS[role]} Portal
+            </button>
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              Demo mode: Supabase environment variables are not set. The portals open with
+              sample data — no credentials required.
             </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-bold py-3 rounded-lg transition"
-          >
-            {loading ? 'Signing in…' : `Sign in as ${ROLE_LABELS[role]}`}
-          </button>
-        </form>
-
-        {!isSupabaseConfigured && (
-          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-4">
-            Demo mode: Supabase environment variables are not set. Selecting a role above will open
-            the demo portal directly.
-          </p>
+          </div>
         )}
 
         <div className="text-center mt-6">
