@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ReactNode, useState } from 'react'
 import { useTranslation } from '@/lib/i18n'
-import { clearActiveSession } from '@/lib/hms-store'
+import { clearActiveSession, loadActiveSession } from '@/lib/hms-store'
+import { getOrCreateDeviceId } from '@/lib/device-id'
 
 interface StaffShellProps {
   role: string
@@ -34,6 +35,18 @@ export default function StaffShell({
   const [menuOpen, setMenuOpen] = useState(false)
 
   const handleLogout = () => {
+    const session = loadActiveSession()
+    if (session?.id && session.role !== 'admin' && session.role !== 'doctor') {
+      void fetch('/api/auth/device-session', {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          staffId: session.id,
+          deviceId: getOrCreateDeviceId(),
+        }),
+      }).catch(() => undefined)
+    }
     clearActiveSession()
     router.push('/login')
   }

@@ -30,7 +30,9 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           // Clickjacking + information leakage hardening
           { key: "X-XSS-Protection", value: "0" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
           // CSP: allow Supabase (project URL varies; use wildcard for *.supabase.co / .in)
           {
             key: "Content-Security-Policy",

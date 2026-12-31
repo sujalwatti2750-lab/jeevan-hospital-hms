@@ -250,7 +250,15 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/patient', '/reception', '/doctor', '/lab', '/pharmacy', '/admin'],
+  matcher: [
+    '/patient/:path*',
+    '/reception/:path*',
+    '/doctor/:path*',
+    '/lab/:path*',
+    '/pharmacy/:path*',
+    '/admin/:path*',
+    '/attendance/:path*',
+  ],
 }
 
 /**

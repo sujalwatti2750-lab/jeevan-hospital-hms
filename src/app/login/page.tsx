@@ -14,6 +14,7 @@ import {
 import { findVerifiedById, findVerifiedAdmin, type RegistryEntry } from '@/lib/registry'
 import { registerPatientAccount, signInPatientByMobile, setActiveSession } from '@/lib/hms-store'
 import { saveCapturedLocation } from '@/lib/attendance'
+import { getOrCreateDeviceId } from '@/lib/device-id'
 
 type Section = 'user' | 'staff' | 'admin'
 type UserTab = 'signin' | 'signup'
@@ -161,19 +162,49 @@ export default function LoginPage() {
     const fullId = raw.includes('-') ? raw : `${prefix}-${raw}`
 
     setStaffChecking(true)
-    setTimeout(() => {
+    setTimeout(async () => {
       const found = findVerifiedById(fullId)
-      setStaffChecking(false)
       if (!found || found.role !== staffRole || !found.verified) {
+        setStaffChecking(false)
         setStaffError(
           `No verified ${staffRole} found for ${fullId}. Check with Admin to verify your ID.`,
         )
         return
       }
       if (found.password && staffPassword !== found.password) {
+        setStaffChecking(false)
         setStaffError('Invalid password for this Staff ID.')
         return
       }
+
+      // Enforce single-device sign-in for staff IDs (admin and doctors excluded)
+      if (staffRole !== 'doctor') {
+        try {
+          const res = await fetch('/api/auth/device-session', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              staffId: found.id,
+              role: staffRole,
+              name: found.name,
+              deviceId: getOrCreateDeviceId(),
+            }),
+          })
+          if (!res.ok) {
+            const data = (await res.json().catch(() => null)) as { error?: string } | null
+            setStaffChecking(false)
+            setStaffError(
+              data?.error ??
+                `${found.id} is already signed in on another device. Sign out there first or ask Admin to reset it.`,
+            )
+            return
+          }
+        } catch {
+          // Non-fatal fallback for offline demo environments
+        }
+      }
+
+      setStaffChecking(false)
       setStaffMatch(found)
       setActiveSession({
         role: staffRole,
