@@ -55,21 +55,21 @@ export default function Header() {
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Dark / Light Theme Toggle */}
             <button
               onClick={toggleTheme}
-              className="w-9 h-9 inline-flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-300 border border-slate-200/80 dark:border-slate-700 transition cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 inline-flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-300 border border-slate-200/80 dark:border-slate-700 transition cursor-pointer"
               aria-label={isHi ? 'थीम बदलें' : 'Toggle theme'}
               title={theme === 'dark' ? (isHi ? 'लाइट मोड' : 'Light Mode') : (isHi ? 'डार्क मोड' : 'Dark Mode')}
             >
-              {theme === 'dark' ? <SunIcon size={16} /> : <MoonIcon size={16} />}
+              {theme === 'dark' ? <SunIcon size={15} /> : <MoonIcon size={15} />}
             </button>
 
             {/* Language Toggle */}
             <button
               onClick={() => setLanguage(isHi ? 'en' : 'hi')}
-              className="px-3 py-1.5 text-[11px] font-bold bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-full text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition cursor-pointer"
+              className="px-2.5 sm:px-3 py-1.5 shrink-0 text-[11px] font-bold bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-full text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 transition cursor-pointer whitespace-nowrap"
             >
               {isHi ? 'EN' : 'हिंदी'}
             </button>
@@ -88,12 +88,12 @@ export default function Header() {
             </Link>
             <a
               href="#appointment-booking"
-              className="btn-gradient text-white text-xs font-bold px-4 sm:px-5 py-2.5 rounded-full shadow-lg shadow-blue-500/25 transition whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex btn-gradient text-white text-xs font-bold px-4 sm:px-5 py-2.5 rounded-full shadow-lg shadow-blue-500/25 transition whitespace-nowrap shrink-0"
             >
               {isHi ? 'अपॉइंटमेंट' : 'Appointment'}
             </a>
             <button
-              className="lg:hidden p-2 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="lg:hidden p-1.5 sm:p-2 shrink-0 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
               onClick={() => setOpen(!open)}
               aria-label={isHi ? 'मेनू' : 'Menu'}
             >
