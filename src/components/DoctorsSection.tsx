@@ -64,7 +64,7 @@ export default function DoctorsSection() {
                 className="glass-card rounded-3xl overflow-hidden hover:shadow-xl hover:shadow-teal-500/10 hover:-translate-y-1 transition-all duration-300 group flex flex-col sm:flex-row"
               >
                 {/* Portrait photo tile */}
-                <div className="relative sm:w-52 shrink-0 flex items-end justify-center overflow-hidden">
+                <div className="relative h-64 sm:h-auto sm:w-52 shrink-0 flex items-end justify-center overflow-hidden">
                   <div className="absolute inset-0 bg-gradient-to-br from-teal-400 via-sky-500 to-indigo-500" />
                   <div
                     className="absolute inset-0 opacity-50"

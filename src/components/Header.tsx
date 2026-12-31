@@ -13,16 +13,16 @@ export default function Header() {
     <header className="sticky top-0 z-40">
       {/* Glass main bar */}
       <div className="backdrop-blur-xl bg-white/80 border-b border-white/60 shadow-[0_4px_24px_rgba(15,23,42,0.06)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-500 to-sky-600 flex items-center justify-center shadow-lg shadow-teal-500/25">
-              <svg viewBox="0 0 24 24" className="w-6 h-6 text-white" fill="currentColor">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
+          <Link href="/" className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-2xl bg-gradient-to-br from-teal-500 to-sky-600 flex items-center justify-center shadow-lg shadow-teal-500/25">
+              <svg viewBox="0 0 24 24" className="w-5 h-5 sm:w-6 sm:h-6 text-white" fill="currentColor">
                 <path d="M10.5 3h3v7.5H21v3h-7.5V21h-3v-7.5H3v-3h7.5V3z" />
               </svg>
             </div>
-            <div>
-              <p className="font-black text-lg leading-none tracking-tight text-slate-900">{t('hospital.name')}</p>
-              <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-widest mt-1">
+            <div className="min-w-0">
+              <p className="font-black text-base sm:text-lg leading-none tracking-tight text-slate-900 truncate">{t('hospital.name')}</p>
+              <p className="hidden sm:block text-[10px] text-slate-500 font-semibold uppercase tracking-widest mt-1">
                 A Multi-Specialty Hospital
               </p>
             </div>
@@ -58,9 +58,10 @@ export default function Header() {
             </Link>
             <a
               href="#appointment-booking"
-              className="btn-gradient text-white text-xs font-black px-5 py-2.5 rounded-full shadow-lg shadow-teal-500/25 transition tracking-wide"
+              className="btn-gradient text-white text-[11px] sm:text-xs font-black px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full shadow-lg shadow-teal-500/25 transition tracking-wide whitespace-nowrap shrink-0"
             >
-              BOOK APPOINTMENT
+              <span className="sm:hidden">BOOK OPD</span>
+              <span className="hidden sm:inline">BOOK APPOINTMENT</span>
             </a>
             <button
               className="lg:hidden p-2 text-slate-600"

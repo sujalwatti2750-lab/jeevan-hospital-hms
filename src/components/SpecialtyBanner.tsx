@@ -4,7 +4,7 @@ const chips = ['Multi-Specialty', 'Cardiology', 'Diabetes Care', '24×7 Emergenc
 
 export default function SpecialtyBanner() {
   return (
-    <div className="bg-slate-50/80 backdrop-blur border-b border-slate-200/70">
+    <div className="hidden md:block bg-slate-50/80 backdrop-blur border-b border-slate-200/70">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
         <span className="text-[10px] font-black uppercase tracking-widest text-teal-700 shrink-0">We treat</span>
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">

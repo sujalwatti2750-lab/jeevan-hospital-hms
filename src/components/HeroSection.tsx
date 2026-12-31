@@ -7,7 +7,7 @@ export default function HeroSection() {
   const { t } = useTranslation()
 
   return (
-    <section className="relative bg-white pt-12 pb-16 lg:pt-20 lg:pb-24">
+    <section className="relative bg-white pt-8 pb-12 sm:pt-12 sm:pb-16 lg:pt-20 lg:pb-24">
       {/* Abstract gradient backdrop */}
       <div className="absolute inset-0 bg-gradient-to-tr from-teal-50 via-white to-sky-50 -z-10" />
 
@@ -37,7 +37,7 @@ export default function HeroSection() {
             </div>
 
             {/* Stat Badge */}
-            <div className="flex items-center gap-6 p-6 bg-white/60 backdrop-blur-sm rounded-3xl border border-white/50 shadow-sm">
+            <div className="flex items-center gap-4 sm:gap-6 p-4 sm:p-6 bg-white/60 backdrop-blur-sm rounded-3xl border border-white/50 shadow-sm">
                 <div>
                     <p className="text-3xl font-black text-slate-900">96%</p>
                     <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-1">Trusted Care Rate</p>
@@ -61,7 +61,7 @@ export default function HeroSection() {
           </div>
 
           {/* Right: Hero Image */}
-          <div className="lg:col-span-5 relative min-h-[460px] lg:min-h-[500px] rounded-[2.5rem] overflow-hidden shadow-2xl shadow-teal-500/20">
+          <div className="lg:col-span-5 relative min-h-[340px] sm:min-h-[420px] lg:min-h-[500px] rounded-[2.5rem] overflow-hidden shadow-2xl shadow-teal-500/20">
              <div className="absolute inset-0 bg-gradient-to-br from-teal-400 via-sky-500 to-indigo-600" />
              <div
                 className="absolute inset-0 opacity-40"

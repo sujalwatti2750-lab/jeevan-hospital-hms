@@ -112,7 +112,7 @@ export default function ConsultationForm() {
         </select>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className={labelBase}>Doctor</label>
           <select name="doctorName" required className={inputBase}>
@@ -128,7 +128,7 @@ export default function ConsultationForm() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className={labelBase}>Patient Name</label>
           <input type="text" name="patientName" required minLength={2} placeholder="Full Name" className={inputBase} />

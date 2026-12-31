@@ -84,7 +84,7 @@ export default function ServicesSection() {
                 <p className="relative text-white/80 text-sm font-medium mt-2 max-w-md">
                   {svc.tag} — PC-PNDT certified. Ultrasound scans with Form F compliance gate and instant report publishing.
                 </p>
-                <div className="relative flex items-center justify-between mt-8 pt-5 border-t border-white/20">
+                <div className="relative flex flex-wrap items-center justify-between gap-3 mt-8 pt-5 border-t border-white/20">
                   <div>
                     <span className="text-3xl font-black">₹500</span>
                     <span className="text-white/70 text-xs font-bold ml-2">per scan</span>
