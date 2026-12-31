@@ -407,7 +407,7 @@ export default function PatientPortal() {
                   onChange={(e) => setBooking({ ...booking, time: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none"
                 >
-                  {['09:00 AM', '10:30 AM', '11:00 AM', '02:00 PM', '04:30 PM', '05:30 PM'].map((t) => (
+                  {['09:00 AM', '10:30 AM', '11:30 AM', '03:00 PM', '04:30 PM', '06:30 PM'].map((t) => (
                     <option key={t}>{t}</option>
                   ))}
                 </select>

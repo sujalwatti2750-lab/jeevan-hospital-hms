@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'Jeevan Hospital - Bazar Para, Kondagaon',
+  title: 'Jeevan Hospital - Near Raipur Naka, Kondagaon',
   description: '24-Hour Medical Facility. Emergency Services: 7974503182 | 9509643085',
   manifest: '/manifest.json',
   keywords: 'hospital, Kondagaon, Chhattisgarh, medical, emergency, OPD',

@@ -34,7 +34,7 @@ export const en = {
   // Hospital info
   hospital: {
     name: 'Jeevan Hospital',
-    address: 'Bazar Para, Kondagaon, Chhattisgarh 494226, India',
+    address: 'Main Road Kondagaon, Near Raipur Naka, Chhattisgarh 494226, India',
     phone1: '7974503182',
     phone2: '9509643085',
     tagline: '24-Hour Medical Facility',

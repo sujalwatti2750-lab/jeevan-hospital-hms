@@ -228,7 +228,7 @@ export default function QueueBoard({ doctorSlug }: { doctorSlug?: DoctorSlug }) 
                 {isHi ? 'जीवन हॉस्पिटल — लाइव ओपीडी कतार' : 'Jeevan Hospital — Live OPD Queue'}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                {isHi ? 'बाज़ार पारा, कोण्डागांव' : 'Bazar Para, Kondagaon'} ·{' '}
+                {isHi ? 'रायपुर नाका के पास, कोण्डागांव' : 'Near Raipur Naka, Kondagaon'} ·{' '}
                 {source === 'supabase' ? (isHi ? 'लाइव क्लाउड' : 'LIVE CLOUD') : isHi ? 'लाइव सिंक' : 'LIVE SYNC'}
                 {updatedAt &&
                   ` · ${isHi ? 'अपडेट:' : 'Updated'} ${updatedAt.toLocaleTimeString([], {

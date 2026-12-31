@@ -5,7 +5,7 @@ import { MapPinIcon, PhoneCallIcon, Clock24Icon, ShieldCheckIcon } from '@/compo
 
 export default function LocationCard() {
   const { t } = useTranslation()
-  const directionsUrl = 'https://www.google.com/maps/search/?api=1&query=Jeevan+Hospital+Bazar+Para+Kondagaon+Chhattisgarh+494226'
+  const directionsUrl = 'https://www.google.com/maps/search/?api=1&query=JM49%2BF36+Kondagaon+Chhattisgarh+494226'
 
   return (
     <section id="address" className="bg-white py-20 border-t border-slate-200 scroll-mt-20">
@@ -16,7 +16,7 @@ export default function LocationCard() {
             Hospital Address & Contact
           </h2>
           <p className="text-slate-500 text-sm mt-3">
-            Easily accessible location in Bazar Para, Kondagaon with 24/7 emergency response.
+            Easily accessible location on Main Road Kondagaon, Near Raipur Naka with 24/7 emergency response.
           </p>
         </div>
 
@@ -59,7 +59,7 @@ export default function LocationCard() {
             <div className="space-y-6">
               <div>
                 <h3 className="text-xl font-black text-slate-900">Jeevan Hospital Campus</h3>
-                <p className="text-slate-500 text-xs mt-1">Bazar Para, Kondagaon, Chhattisgarh 494226</p>
+                <p className="text-slate-500 text-xs mt-1">Main Road Kondagaon, Near Raipur Naka, Chhattisgarh 494226</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 border-t border-slate-200">
@@ -84,7 +84,7 @@ export default function LocationCard() {
                     <span>Timing</span>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-slate-900 font-bold text-xs">OPD: 9:00 AM – 8:00 PM</p>
+                    <p className="text-slate-900 font-bold text-xs">OPD: 9:00 AM – 2:00 PM &amp; 3:00 PM – 8:00 PM</p>
                     <p className="text-red-600 font-bold text-xs">Emergency: Open 24 Hours</p>
                   </div>
                 </div>

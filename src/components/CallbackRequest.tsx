@@ -14,7 +14,7 @@ export default function CallbackRequest() {
   const [error, setError] = useState<string | null>(null)
 
   const directionsUrl =
-    'https://www.google.com/maps/search/?api=1&query=Jeevan+Hospital+Bazar+Para+Kondagaon+Chhattisgarh+494226'
+    'https://www.google.com/maps/search/?api=1&query=JM49%2BF36+Kondagaon+Chhattisgarh+494226'
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -57,8 +57,8 @@ export default function CallbackRequest() {
                   <MapPinIcon size={16} className="shrink-0 mt-0.5 text-blue-200" />
                   <span>
                     {isHi
-                      ? 'बाज़ार पारा, कोण्डागांव, छत्तीसगढ़ 494226'
-                      : 'Bazar Para, Kondagaon, Chhattisgarh 494226'}
+                      ? 'मेन रोड कोण्डागांव, रायपुर नाका के पास, छत्तीसगढ़ 494226'
+                      : 'Main Road Kondagaon, Near Raipur Naka, Chhattisgarh 494226'}
                   </span>
                 </p>
               </div>
@@ -93,7 +93,7 @@ export default function CallbackRequest() {
                     {isHi ? 'समय' : 'Timings'}
                   </p>
                   <p className="text-xs font-semibold mt-0.5">
-                    {isHi ? 'ओपीडी: सुबह 9:00 – रात 8:00 बजे' : 'OPD: 9:00 AM – 8:00 PM'}
+                    {isHi ? 'ओपीडी: सुबह 9:00 – दोपहर 2:00 एवं 3:00 – रात 8:00' : 'OPD: 9:00 AM – 2:00 PM & 3:00 PM – 8:00 PM'}
                   </p>
                   <p className="text-xs text-blue-100">
                     {isHi ? 'आपातकालीन: 24 घंटे खुला' : 'Emergency: Open 24 Hours'}

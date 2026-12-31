@@ -107,8 +107,8 @@ export default function Footer() {
             <address className="not-italic space-y-3 text-sm">
               <p className="text-slate-400 leading-relaxed">
                 {isHi
-                  ? 'बाज़ार पारा, कोण्डागांव, छत्तीसगढ़ 494226'
-                  : 'Bazar Para, Kondagaon, Chhattisgarh 494226'}
+                  ? 'मेन रोड कोण्डागांव, रायपुर नाका के पास, छत्तीसगढ़ 494226'
+                  : 'Main Road Kondagaon, Near Raipur Naka, Chhattisgarh 494226'}
               </p>
               <p className="flex items-start gap-2">
                 <PhoneCallIcon className="w-5 h-5 text-blue-400 shrink-0" />

@@ -15,7 +15,7 @@ export default function NetworkSection() {
   const centers = [
     {
       title: isHi ? 'कोण्डागांव परिसर' : 'Kondagaon Facility',
-      location: isHi ? 'बाज़ार पारा' : 'Bazar Para',
+      location: isHi ? 'रायपुर नाका के पास' : 'Near Raipur Naka',
       badge: isHi ? 'मुख्य' : 'HQ',
       icon: <HospitalBuildingIcon size={20} className="text-blue-400" />,
     },

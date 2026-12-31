@@ -11,7 +11,7 @@ const announcements = [
   {
     tag: '24×7 EMERGENCY',
     title: 'Round-the-Clock Emergency Trauma & ICU Support Active',
-    desc: 'Fully equipped ambulance service and trauma care team ready at Bazar Para.',
+    desc: 'Fully equipped ambulance service and trauma care team ready at Main Road Kondagaon, Near Raipur Naka.',
   },
   {
     tag: 'DIAGNOSTIC NOTICE',
