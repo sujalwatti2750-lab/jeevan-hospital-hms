@@ -1,129 +1,109 @@
 'use client'
 
-import {
-  HospitalBuildingIcon,
-  TestTubeIcon,
-  ActivityIcon,
-  SyringeIcon
-} from '@/components/icons/MedicalIcons'
-
-const services = [
-  {
-    icon: <SyringeIcon size={32} />,
-    name: 'Sonography (Ultrasound)',
-    code: 'SONOGRAPHY',
-    price: '₹500',
-    tag: 'PC-PNDT Form F Gate',
-    requiresFormF: true,
-    featured: true,
-  },
-  {
-    icon: <ActivityIcon size={32} />,
-    name: 'X-Ray Imaging',
-    code: 'X_RAY',
-    price: '₹200',
-    tag: 'Instant Imaging',
-    requiresFormF: false,
-  },
-  {
-    icon: <ActivityIcon size={32} />,
-    name: 'ECG (12-Lead)',
-    code: 'ECG',
-    price: '₹300',
-    tag: 'Rapid Cardiac',
-    requiresFormF: false,
-  },
-  {
-    icon: <TestTubeIcon size={32} />,
-    name: 'Pathology Lab',
-    code: 'PATHOLOGY',
-    price: '₹400+',
-    tag: 'Accurate Reports',
-    requiresFormF: false,
-  },
-]
+import { TestTubeIcon, ActivityIcon, SyringeIcon } from '@/components/icons/MedicalIcons'
+import { useTranslation } from '@/lib/i18n'
 
 export default function ServicesSection() {
+  const { language } = useTranslation()
+  const isHi = language === 'hi'
+
+  const services = [
+    {
+      icon: <SyringeIcon size={22} />,
+      name: isHi ? 'सोनोग्राफी (अल्ट्रासाउंड)' : 'Sonography',
+      code: isHi ? 'सोनोग्राफी' : 'SONOGRAPHY',
+      detail: isHi
+        ? 'पीसी-पीएनडीटी फॉर्म-एफ अनुरूप अल्ट्रासाउंड जांच'
+        : 'PC-PNDT Form F compliant ultrasound scans',
+      featured: true,
+    },
+    {
+      icon: <ActivityIcon size={22} />,
+      name: isHi ? 'एक्स-रे इमेजिंग' : 'X-Ray Imaging',
+      code: isHi ? 'एक्स-रे' : 'X_RAY',
+      detail: isHi ? 'इन-हाउस डिजिटल एक्स-रे जांच सुविधा' : 'In-house diagnostic X-ray imaging',
+    },
+    {
+      icon: <ActivityIcon size={22} />,
+      name: isHi ? 'ईसीजी (12-लीड)' : 'ECG (12-Lead)',
+      code: isHi ? 'ईसीजी' : 'ECG',
+      detail: isHi ? 'त्वरित 12-लीड हृदय परीक्षण सुविधा' : 'Rapid 12-lead cardiac evaluation',
+    },
+    {
+      icon: <TestTubeIcon size={22} />,
+      name: isHi ? 'पैथोलॉजी लैब' : 'Pathology Lab',
+      code: isHi ? 'पैथोलॉजी' : 'PATHOLOGY',
+      detail: isHi ? 'इन-हाउस रक्त एवं सभी जांच परीक्षण' : 'In-house blood & diagnostic tests',
+    },
+  ]
+
   return (
-    <section id="services" className="relative py-20">
+    <section id="services" className="py-6 sm:py-8 bg-white dark:bg-[#060b18] transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-16">
-          <span className="text-teal-600 font-black text-xs uppercase tracking-widest">Diagnostics</span>
-          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight mt-1">
-            In-House Diagnostic Lab
-          </h2>
-          <p className="mt-4 text-slate-500 max-w-2xl mx-auto text-sm">
-            Equipped with modern imaging and testing facilities for rapid, precise diagnosis.
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+          <div>
+            <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 text-[11px] font-bold uppercase tracking-[0.2em]">
+              <span className="w-5 h-px bg-blue-600 dark:bg-blue-400" />
+              <span>{isHi ? 'जांच सुविधाएं' : 'Diagnostics'}</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1">
+              {isHi ? 'इन-हाउस डायग्नोस्टिक लैब' : 'In-House Diagnostic Lab'}
+            </h2>
+          </div>
+          <a
+            href="/lab"
+            className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline self-start sm:self-auto"
+          >
+            {isHi ? 'लैब पोर्टल खोलें →' : 'Open Lab Portal →'}
+          </a>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {services.map((svc) =>
             svc.featured ? (
               <div
-                key={svc.code}
-                className="relative overflow-hidden rounded-3xl p-8 sm:col-span-2 lg:col-span-2 lg:row-span-2 min-h-[22rem] bg-gradient-to-br from-teal-600 via-teal-700 to-sky-800 text-white shadow-2xl shadow-teal-600/25 group flex flex-col"
+                key={svc.name}
+                className="card-mesh-cobalt rounded-2xl p-5 text-white shadow-lg shadow-blue-900/15 dark:shadow-black/35 dark:border dark:border-white/10 flex flex-col justify-between gap-4"
               >
-                <div
-                  className="absolute inset-0 opacity-30 pointer-events-none"
-                  aria-hidden="true"
-                  style={{
-                    backgroundImage:
-                      'radial-gradient(circle at 80% 20%, rgba(255,255,255,0.25) 0%, transparent 45%), radial-gradient(circle at 20% 90%, rgba(56,189,248,0.35) 0%, transparent 50%)',
-                  }}
-                />
-                <div className="relative flex items-start justify-between mb-auto">
-                  <div className="w-16 h-16 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-white shadow-lg group-hover:scale-105 transition-transform">
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center">
                     {svc.icon}
                   </div>
-                  <span className="text-[10px] font-black text-white/70 uppercase tracking-widest bg-white/10 border border-white/20 px-3 py-1 rounded-full">
+                  <span className="text-[10px] font-bold uppercase tracking-wider bg-white/15 px-2.5 py-0.5 rounded-full">
                     {svc.code}
                   </span>
                 </div>
-                <h3 className="relative text-3xl font-black mt-8">Sonography</h3>
-                <p className="relative text-white/80 text-sm font-medium mt-2 max-w-md">
-                  {svc.tag} — PC-PNDT certified. Ultrasound scans with Form F compliance gate and instant report publishing.
-                </p>
-                <div className="relative flex flex-wrap items-center justify-between gap-3 mt-8 pt-5 border-t border-white/20">
-                  <div>
-                    <span className="text-3xl font-black">₹500</span>
-                    <span className="text-white/70 text-xs font-bold ml-2">per scan</span>
-                  </div>
-                  <a
-                    href="/lab"
-                    className="text-xs font-black px-5 py-2.5 rounded-full bg-white text-teal-800 hover:bg-teal-50 transition shadow-lg"
-                  >
-                    View Lab Portal →
-                  </a>
+                <div>
+                  <h3 className="text-base font-extrabold">{svc.name}</h3>
+                  <p className="text-xs text-white/85 mt-1 leading-snug">{svc.detail}</p>
                 </div>
+                <a
+                  href="/lab"
+                  className="text-[11px] font-bold text-white/95 hover:underline inline-flex items-center gap-1"
+                >
+                  {isHi ? 'लैब पोर्टल देखें →' : 'View Lab Portal →'}
+                </a>
               </div>
             ) : (
               <div
-                key={svc.code}
-                className={`glass-card rounded-3xl p-6 hover:-translate-y-1 hover:shadow-xl hover:shadow-teal-500/10 transition-all duration-300 group flex flex-col ${
-                  svc.code === 'PATHOLOGY' ? 'sm:col-span-2' : ''
-                }`}
+                key={svc.name}
+                className="bg-white dark:bg-[#0f1932] border border-slate-200/80 dark:border-slate-700/70 rounded-2xl p-5 shadow-sm hover:shadow-md dark:hover:border-blue-500/50 hover:-translate-y-0.5 transition flex flex-col justify-between gap-4 group"
               >
-                <div className="flex items-start justify-between mb-5">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-teal-500 to-sky-600 text-white flex items-center justify-center shadow-lg shadow-teal-500/25 group-hover:scale-105 transition-transform">
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition-colors">
                     {svc.icon}
                   </div>
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest bg-white/80 border border-slate-100 px-2.5 py-1 rounded-full">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-full">
                     {svc.code}
                   </span>
                 </div>
-
-                <h3 className="text-base font-black text-slate-900 mb-1">{svc.name}</h3>
-                <p className="text-xs text-slate-500 font-medium mb-5">{svc.tag}</p>
-
-                <div className="mt-auto flex items-center justify-between border-t border-slate-200/60 pt-4">
-                  <span className="text-gradient font-black text-lg">{svc.price}</span>
-                  {svc.requiresFormF && (
-                    <span className="bg-red-50 text-red-600 text-[10px] font-black px-2 py-1 rounded-full uppercase tracking-wider">
-                      Form F Required
-                    </span>
-                  )}
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white">{svc.name}</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-snug">{svc.detail}</p>
                 </div>
+                <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                  {isHi ? 'इन-हाउस सुविधा' : 'In-House Facility'}
+                </span>
               </div>
             ),
           )}

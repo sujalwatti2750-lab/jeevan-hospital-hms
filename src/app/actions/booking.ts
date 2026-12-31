@@ -105,7 +105,7 @@ export async function bookAppointment(formData: FormData): Promise<ActionResult>
   })
 
   if (rpcError || !rpcRows || rpcRows.length === 0) {
-    return { ok: false, error: 'Appointment could not be booked. Please call 7974495288.', code: 'RPC_FAILED' }
+    return { ok: false, error: 'Appointment could not be booked. Please call 7974503182.', code: 'RPC_FAILED' }
   }
 
   const row = rpcRows[0]
@@ -144,7 +144,7 @@ export async function submitCallbackRequest(formData: FormData): Promise<{ ok: b
   })
 
   if (error) {
-    return { ok: false, error: 'Could not save your request. Please call 7974495288 instead.' }
+    return { ok: false, error: 'Could not save your request. Please call 7974503182 instead.' }
   }
 
   return { ok: true }

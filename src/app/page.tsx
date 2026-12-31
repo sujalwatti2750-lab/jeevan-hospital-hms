@@ -8,7 +8,6 @@ import ServicesSection from '@/components/ServicesSection'
 import NetworkSection from '@/components/NetworkSection'
 import AppBand from '@/components/AppBand'
 import CallbackRequest from '@/components/CallbackRequest'
-import LocationCard from '@/components/LocationCard'
 import Footer from '@/components/Footer'
 
 export default function Home() {
@@ -24,7 +23,6 @@ export default function Home() {
       <NetworkSection />
       <AppBand />
       <CallbackRequest />
-      <LocationCard />
       <Footer />
     </main>
   )

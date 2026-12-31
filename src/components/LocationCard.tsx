@@ -69,8 +69,8 @@ export default function LocationCard() {
                     <span>Helpline</span>
                   </div>
                   <div className="space-y-1">
-                    <a href="tel:7974495288" className="text-slate-900 font-bold text-sm hover:text-teal-600 block transition">
-                      797449 5288
+                    <a href="tel:7974503182" className="text-slate-900 font-bold text-sm hover:text-teal-600 block transition">
+                      797450 3182
                     </a>
                     <a href="tel:9509643085" className="text-slate-900 font-bold text-sm hover:text-teal-600 block transition">
                       950964 3085
@@ -101,7 +101,7 @@ export default function LocationCard() {
                 Get Directions
               </a>
               <a
-                href="tel:7974495288"
+                href="tel:7974503182"
                 className="flex-1 bg-teal-600 hover:bg-teal-700 text-white text-center py-4 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-md"
               >
                 Call Reception

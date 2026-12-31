@@ -35,7 +35,7 @@ export const hi = {
   hospital: {
     name: 'जीवन अस्पताल',
     address: 'बाजार पाड़ा, कोंडागाँव, छत्तीसगढ़ 494226, भारत',
-    phone1: '7974495288',
+    phone1: '7974503182',
     phone2: '9509643085',
     tagline: '24-घंटे की मेडिकल सुविधा',
   },
@@ -47,7 +47,7 @@ export const hi = {
     ctaAppointment: 'पहल बुक करें',
     ctaCallback: 'कॉलबैक के लिए अनुरोध करें',
     emergency: 'आपातकालीय सेवाएं',
-    emergencyPhone1: '+91 7974495288',
+    emergencyPhone1: '+91 7974503182',
     emergencyPhone2: '+91 9509643085',
   },
 

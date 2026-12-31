@@ -12,6 +12,8 @@ import {
   HospitalBuildingIcon,
 } from '@/components/icons/MedicalIcons'
 import { findVerifiedById, findVerifiedAdmin, type RegistryEntry } from '@/lib/registry'
+import { registerPatientAccount, signInPatientByMobile, setActiveSession } from '@/lib/hms-store'
+import { saveCapturedLocation } from '@/lib/attendance'
 
 type Section = 'user' | 'staff' | 'admin'
 type UserTab = 'signin' | 'signup'
@@ -110,17 +112,35 @@ export default function LoginPage() {
   const handleUserSignin = (e: React.FormEvent) => {
     e.preventDefault()
     setUserError(null)
+    const clean = loginMobile.replace(/\D/g, '')
+    if (clean.length !== 10) {
+      setUserError('Please enter a valid 10-digit mobile number.')
+      return
+    }
+    const found = signInPatientByMobile(clean)
+    if (!found) {
+      setUserError('No patient account found for this mobile number. Please click Sign Up to create your account.')
+      return
+    }
     router.push('/patient')
   }
 
   const handleSignup = (e: React.FormEvent) => {
     e.preventDefault()
     setUserError(null)
-    if (!signup.fullName || !generatedUsername) {
-      setUserError('Please fill in your full name and a 10-digit mobile number.')
+    const cleanMobile = signup.mobile.replace(/\D/g, '')
+    if (!signup.fullName.trim() || cleanMobile.length !== 10) {
+      setUserError('Please fill in your full name and a valid 10-digit mobile number.')
       return
     }
-    setCreatedUser(generatedUsername)
+    const { account } = registerPatientAccount({
+      fullName: signup.fullName,
+      mobile: cleanMobile,
+      dob: signup.dob,
+      gender: signup.gender,
+      address: signup.address,
+    })
+    setCreatedUser(account.username)
     router.push('/patient')
   }
 
@@ -150,10 +170,50 @@ export default function LoginPage() {
         )
         return
       }
+      if (found.password && staffPassword !== found.password) {
+        setStaffError('Invalid password for this Staff ID.')
+        return
+      }
       setStaffMatch(found)
+      setActiveSession({
+        role: staffRole,
+        id: found.id,
+        name: found.name,
+        meta: found.meta,
+      })
+
+      // Automatically request location permission & capture GPS during staff login
+      // (Attendance remains manual on /attendance and is optional for doctors)
       const portal = staffPortalMap[staffRole]
-      setTimeout(() => router.push(portal), 500)
-    }, 400)
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        let navigated = false
+        const go = () => {
+          if (navigated) return
+          navigated = true
+          router.push(portal)
+        }
+        const fallbackTimer = window.setTimeout(go, 1500)
+        navigator.geolocation.getCurrentPosition(
+          (result) => {
+            saveCapturedLocation({
+              lat: result.coords.latitude,
+              lng: result.coords.longitude,
+              accuracy: result.coords.accuracy,
+              capturedAt: new Date().toISOString(),
+            })
+            window.clearTimeout(fallbackTimer)
+            go()
+          },
+          () => {
+            window.clearTimeout(fallbackTimer)
+            go()
+          },
+          { enableHighAccuracy: true, timeout: 4000, maximumAge: 0 },
+        )
+      } else {
+        setTimeout(() => router.push(portal), 400)
+      }
+    }, 300)
   }
 
   const handleAdminSignin = (e: React.FormEvent) => {
@@ -173,12 +233,13 @@ export default function LoginPage() {
     setTimeout(() => {
       const adminEntry = findVerifiedAdmin('OPNAG')
       setAdminChecking(false)
-      if (adminEntry) {
-        router.push('/admin')
-      } else {
-        router.push('/admin')
-      }
-    }, 400)
+      setActiveSession({
+        role: 'admin',
+        id: adminEntry?.id || 'ADM-001',
+        name: adminEntry?.name || 'Hospital Administrator',
+      })
+      router.push('/admin')
+    }, 300)
   }
 
   const inputCls =
@@ -401,11 +462,17 @@ export default function LoginPage() {
                       />
                     </div>
 
+                    {userError && (
+                      <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                        {userError}
+                      </p>
+                    )}
+
                     <button
                       type="submit"
                       className="w-full h-11 rounded-xl bg-gradient-to-b from-slate-800 to-slate-950 hover:from-slate-700 hover:to-slate-900 text-white text-sm font-medium shadow-sm transition active:scale-[0.99]"
                     >
-                      Send OTP &amp; Sign in
+                      Sign in to Patient Portal
                     </button>
 
                     <label className="flex items-start gap-2.5 pt-1 cursor-pointer">
@@ -447,7 +514,7 @@ export default function LoginPage() {
                         required
                         value={signup.fullName}
                         onChange={(e) => setSignup({ ...signup, fullName: e.target.value })}
-                        placeholder="e.g. Anil Sharma"
+                        placeholder="Enter your full name"
                         className={inputCls}
                       />
                     </div>

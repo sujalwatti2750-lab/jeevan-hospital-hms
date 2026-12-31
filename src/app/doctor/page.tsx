@@ -1,6 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import Image from 'next/image'
+import Link from 'next/link'
 import StaffShell, { StatCard } from '@/components/StaffShell'
 import {
   UserCheckIcon,
@@ -21,9 +23,69 @@ import {
 import { MEDICINE_LIBRARY, MEDICINE_CATEGORIES, type Medicine } from '@/lib/medicineLibrary'
 import {
   useHmsState,
+  useActiveSession,
   updateAppointmentStatusInStore,
   releaseConsultationInStore,
 } from '@/lib/hms-store'
+import PrintablePrescription, { type PrintablePrescriptionData } from '@/components/PrintablePrescription'
+import AdmissionsPanel from '@/components/AdmissionsPanel'
+
+interface DoctorProfile {
+  id: string
+  slug: 'op-nag' | 'suman-nag'
+  name: string
+  degrees: string
+  specialty: string
+  regNo: string
+  stampName: string
+  stampSpecialty: string
+  photo: string
+  queueHref: string
+  meshClass: string
+  focusAreas: string[]
+}
+
+const VERIFIED_DOCTORS: DoctorProfile[] = [
+  {
+    id: 'DOC-002',
+    slug: 'op-nag',
+    name: 'Dr. O.P. Nag',
+    degrees: 'MBBS (Pt. JNM Medical College Raipur) · MD Medicine (SMS Medical Jaipur Rajasthan)',
+    specialty: 'General Medicine',
+    regNo: 'CGMC 5284/2014',
+    stampName: 'DR. OM PRAKASH NAG',
+    stampSpecialty: 'MEDICINE SPECIALIST',
+    photo: '/doctors/doctor-b.png',
+    queueHref: '/queue/op-nag',
+    meshClass: 'card-mesh-cobalt',
+    focusAreas: [
+      'Asthma & Respiratory',
+      'Blood Pressure',
+      'Diabetes / Sugar',
+      'Heart Attack',
+      'Kidney Care',
+      'Epilepsy & Paralysis',
+    ],
+  },
+  {
+    id: 'DOC-001',
+    slug: 'suman-nag',
+    name: 'Dr. Suman Nag',
+    degrees: 'MBBS (Pt. JNM Medical College Raipur) · M.S. (Gynaecologist)',
+    specialty: 'Gynaecologist',
+    regNo: 'CGMC 7455/2017',
+    stampName: 'DR. SUMAN NAG',
+    stampSpecialty: 'GYNAECOLOGIST',
+    photo: '/doctors/doctor-a.png',
+    queueHref: '/queue/suman-nag',
+    meshClass: 'card-mesh-coral',
+    focusAreas: [
+      'Obstetrics & Gynaecology',
+      'Women’s Health',
+      'Prenatal & Maternal Care',
+    ],
+  },
+]
 
 interface DoctorQueuePatient {
   token: number
@@ -32,6 +94,7 @@ interface DoctorQueuePatient {
   gender: string
   phone: string
   dept: string
+  doctor: string
   vitals: { bp: string; pulse: string; temp: string; spo2: string }
   history: string
   status: 'waiting' | 'in_consultation' | 'completed'
@@ -56,60 +119,7 @@ interface OrderItem {
   price: number
 }
 
-const INITIAL_DOCTOR_QUEUE: DoctorQueuePatient[] = [
-  {
-    token: 3,
-    name: 'Anil Sharma',
-    age: 42,
-    gender: 'Male',
-    phone: '984158210',
-    dept: 'Cardiology',
-    vitals: { bp: '135/88', pulse: '78 bpm', temp: '98.4°F', spo2: '97%' },
-    history: 'Known case of Mild Hypertension (2 yrs). Chest tightness on exertion since 3 days.',
-    status: 'in_consultation',
-    isPresent: true,
-    callToken: 'CALL-001',
-  },
-  {
-    token: 5,
-    name: 'Ramesh Verma',
-    age: 55,
-    gender: 'Male',
-    phone: '94242876',
-    dept: 'Diabetes',
-    vitals: { bp: '124/80', pulse: '72 bpm', temp: '98.6°F', spo2: '98%' },
-    history: 'Type 2 Diabetes mellitus (6 yrs). Routine follow-up & HbA1c check.',
-    status: 'waiting',
-    isPresent: true,
-    callToken: 'CALL-002',
-  },
-  {
-    token: 7,
-    name: 'Kavita Singh',
-    age: 34,
-    gender: 'Female',
-    phone: '972445045',
-    dept: 'Cardiology',
-    vitals: { bp: '118/76', pulse: '82 bpm', temp: '98.8°F', spo2: '99%' },
-    history: 'Palpitations during evening hours. No prior cardiac history.',
-    status: 'waiting',
-    isPresent: false,
-    callToken: 'CALL-003',
-  },
-  {
-    token: 9,
-    name: 'Mohan Gupta',
-    age: 61,
-    gender: 'Male',
-    phone: '902244332',
-    dept: 'Asthma',
-    vitals: { bp: '130/84', pulse: '88 bpm', temp: '99.1°F', spo2: '95%' },
-    history: 'Chronic Bronchial Asthma. Wheezing & nocturnal cough.',
-    status: 'waiting',
-    isPresent: false,
-    callToken: 'CALL-004',
-  },
-]
+
 
 const DIAGNOSTIC_CATALOG: OrderItem[] = [
   { id: 'd1', testName: 'Obstetric Ultrasound (Pelvis / Abdomen)', category: 'Radiology', requiresFormF: true, price: 650 },
@@ -123,11 +133,27 @@ const DIAGNOSTIC_CATALOG: OrderItem[] = [
 
 export default function DoctorPanel() {
   const hms = useHmsState()
+  const { session } = useActiveSession()
   const [tab, setTab] = useState('queue')
-  const queue: DoctorQueuePatient[] = useMemo(
+  const [showAllOpd, setShowAllOpd] = useState(false)
+
+  const doctorProfile: DoctorProfile = useMemo(() => {
+    if (session?.id) {
+      const byId = VERIFIED_DOCTORS.find((d) => d.id.toUpperCase() === session.id.toUpperCase())
+      if (byId) return byId
+    }
+    if (session?.name) {
+      const n = session.name.toLowerCase()
+      const byName = VERIFIED_DOCTORS.find((d) => d.name.toLowerCase() === n || n.includes(d.slug.replace('-', ' ')))
+      if (byName) return byName
+    }
+    return VERIFIED_DOCTORS[0]
+  }, [session])
+
+  const allQueue: DoctorQueuePatient[] = useMemo(
     () =>
       hms.appointments
-        .filter((a) => a.status !== 'no_show')
+        .filter((a) => a.status !== 'no_show' && a.status !== 'cancelled')
         .map((a) => ({
           token: a.token,
           name: a.name,
@@ -135,11 +161,12 @@ export default function DoctorPanel() {
           gender: a.gender,
           phone: a.phone,
           dept: a.dept,
+          doctor: a.doctor || '',
           vitals: {
-            bp: a.vitals?.bp ?? '120/80',
-            pulse: a.vitals?.pulse ? `${a.vitals.pulse} bpm` : '76 bpm',
-            temp: a.vitals?.temp ? `${a.vitals.temp}°F` : '98.6°F',
-            spo2: a.vitals?.spo2 ? `${a.vitals.spo2}%` : '98%',
+            bp: a.vitals?.bp ?? '—',
+            pulse: a.vitals?.pulse ? `${a.vitals.pulse} bpm` : '—',
+            temp: a.vitals?.temp ? `${a.vitals.temp}°F` : '—',
+            spo2: a.vitals?.spo2 ? `${a.vitals.spo2}%` : '—',
           },
           history: a.reason || a.vitals?.notes || 'OPD consultation visit.',
           status: a.status === 'with_doctor' ? 'in_consultation' : a.status === 'completed' ? 'completed' : 'waiting',
@@ -148,20 +175,31 @@ export default function DoctorPanel() {
         })),
     [hms.appointments],
   )
-  const [activeToken, setActiveToken] = useState<number>(3)
+
+  const queue: DoctorQueuePatient[] = useMemo(() => {
+    if (showAllOpd) return allQueue
+    const target = doctorProfile.slug === 'suman-nag' ? 'suman' : 'o.p'
+    return allQueue.filter((p) => !p.doctor || p.doctor.toLowerCase().includes(target))
+  }, [allQueue, doctorProfile.slug, showAllOpd])
+  const [activeToken, setActiveToken] = useState<number>(0)
 
   // Consultation state
-  const [chiefComplaint, setChiefComplaint] = useState('Chest tightness on exertion since 3 days, accompanied by mild fatigue.')
-  const [diagnosis, setDiagnosis] = useState('Angina Pectoris / Suspected Ischemic Heart Disease')
-  const [clinicalNotes, setClinicalNotes] = useState('S1, S2 heard. Mild bilateral pedal edema. Advised ECG & Lipid profile. Low sodium diet.')
-  const [followUpDate, setFollowUpDate] = useState('2027-01-05')
+  const [chiefComplaint, setChiefComplaint] = useState('')
+  const [diagnosis, setDiagnosis] = useState('')
+  const [clinicalNotes, setClinicalNotes] = useState('')
+  const [followUpDate, setFollowUpDate] = useState('')
+  const [patientAddress, setPatientAddress] = useState('')
+  const [patientWeight, setPatientWeight] = useState('')
+  const [examCns, setExamCns] = useState('')
+  const [examCvs, setExamCvs] = useState('')
+  const [examRs, setExamRs] = useState('')
+  const [examPa, setExamPa] = useState('')
+  const [patientAdvice, setPatientAdvice] = useState('')
+  const [printData, setPrintData] = useState<PrintablePrescriptionData | null>(null)
+  const [autoPrint, setAutoPrint] = useState(false)
 
   // Prescription Builder
-  const [rxList, setRxList] = useState<PrescriptionItem[]>([
-    { id: 'rx1', name: 'Tab. Telmisartan', dosage: '40mg', frequency: 'OD (Morning)', duration: '30 days', instructions: 'After food' },
-    { id: 'rx2', name: 'Tab. Atorvastatin', dosage: '10mg', frequency: 'HS (Night)', duration: '30 days', instructions: 'Before sleep' },
-    { id: 'rx3', name: 'Tab. Aspirin', dosage: '75mg', frequency: 'OD (Afternoon)', duration: '30 days', instructions: 'After lunch' },
-  ])
+  const [rxList, setRxList] = useState<PrescriptionItem[]>([])
   const [newRx, setNewRx] = useState({ name: '', dosage: '', frequency: 'OD (once daily)', duration: '7 days', instructions: 'After food' })
 
   // Medicine library picker state
@@ -188,18 +226,55 @@ export default function DoctorPanel() {
     setLibSearch('')
   }
 
+  // Live pharmacy stock lookup for doctor medicine selection
+  const findPharmacyStock = (medName: string) => {
+    const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
+    const key = clean(medName)
+    if (!key) return null
+    const skipPrefixes = new Set(['tab', 'tabs', 'tablet', 'cap', 'caps', 'capsule', 'syp', 'syrup', 'inj', 'injection', 'drp', 'drop', 'drops', 'oint', 'crm', 'cream', 'gel', 'iv'])
+    const keyTokens = key.split(' ').filter((w) => w.length >= 3 && !skipPrefixes.has(w))
+    const primaryWord = keyTokens[0] || ''
+
+    const matched = hms.pharmacyStock.filter((s) => {
+      const sKey = clean(s.medicine)
+      if (!sKey) return false
+      if (sKey === key || sKey.includes(key) || key.includes(sKey)) return true
+      if (primaryWord && primaryWord.length >= 4 && sKey.includes(primaryWord)) return true
+      return false
+    })
+
+    if (matched.length === 0) return { found: false as const, totalQty: 0, status: 'out' as const, batches: [] }
+    const totalQty = matched.reduce((sum, s) => sum + s.stock, 0)
+    const minReorder = Math.max(...matched.map((s) => s.reorderPoint || 20))
+    const status: 'in_stock' | 'low_stock' | 'critical' | 'out' =
+      totalQty <= 0 ? 'out' : totalQty <= minReorder * 0.5 ? 'critical' : totalQty <= minReorder ? 'low_stock' : 'in_stock'
+    return { found: true as const, totalQty, status, batches: matched }
+  }
+
+  const selectedMedStock = useMemo(
+    () => (newRx.name.trim() ? findPharmacyStock(newRx.name) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [newRx.name, hms.pharmacyStock],
+  )
+
   // Diagnostic Orders state
   const [selectedOrders, setSelectedOrders] = useState<string[]>(['d2', 'd6'])
   const [savedSuccess, setSavedSuccess] = useState<string | null>(null)
 
-  const activePatient = useMemo(() => queue.find((p) => p.token === activeToken) || queue[0], [queue, activeToken])
+  const activeQueue = useMemo(() => queue.filter((p) => p.status !== 'completed'), [queue])
+  const completedQueue = useMemo(() => queue.filter((p) => p.status === 'completed'), [queue])
+
+  const activePatient = useMemo(
+    () => activeQueue.find((p) => p.token === activeToken) || queue.find((p) => p.token === activeToken) || activeQueue[0],
+    [activeQueue, queue, activeToken],
+  )
 
   const stats = useMemo(() => ({
     inQueue: queue.filter((p) => p.status === 'waiting').length,
     inConsult: queue.filter((p) => p.status === 'in_consultation').length,
-    seenToday: queue.filter((p) => p.status === 'completed').length,
+    seenToday: completedQueue.length,
     prescriptionsSent: hms.prescriptions.length,
-  }), [queue, hms.prescriptions.length])
+  }), [queue, completedQueue.length, hms.prescriptions.length])
 
   const startConsultation = (token: number) => {
     setActiveToken(token)
@@ -219,7 +294,7 @@ export default function DoctorPanel() {
       token: activePatient.token,
       patientName: activePatient.name,
       patientPhone: activePatient.phone,
-      doctorName: 'Dr. Suman Nag',
+      doctorName: doctorProfile.name,
       diagnosis,
       notes: clinicalNotes,
       rxItems: rxList.map((r) => ({
@@ -231,19 +306,22 @@ export default function DoctorPanel() {
       labOrders: orderedTests,
     })
     setSavedSuccess(
-      `Consultation completed for Token #${activePatient.token} (${activePatient.name}). ${rxList.length} Rx item(s) sent to Pharmacy & ${orderedTests.length} test(s) sent to Lab.`,
+      `Consultation completed for Token #${activePatient.token} (${activePatient.name}). Moved to Completed.`,
     )
     setRxList([])
     setSelectedOrders([])
-    const next = queue.find((p) => p.status === 'waiting' && p.token !== activePatient.token)
+    const next = activeQueue.find((p) => p.status === 'waiting' && p.token !== activePatient.token)
     if (next) {
       setActiveToken(next.token)
       if (advanceNext) {
         updateAppointmentStatusInStore(next.token, 'with_doctor', 'doctor')
         setTab('queue')
       }
-    } else if (advanceNext) {
-      setTab('queue')
+    } else {
+      setActiveToken(0)
+      if (advanceNext) {
+        setTab('queue')
+      }
     }
   }
 
@@ -264,13 +342,64 @@ export default function DoctorPanel() {
     setRxList((prev) => prev.filter((item) => item.id !== id))
   }
 
+  const buildPrintData = (): PrintablePrescriptionData | null => {
+    if (!activePatient) return null
+    const now = new Date()
+    const formattedDate = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getFullYear()).slice(-2)}`
+    return {
+      patientName: activePatient.name,
+      age: activePatient.age,
+      sex: activePatient.gender,
+      date: formattedDate,
+      address: patientAddress,
+      weight: patientWeight,
+      pulse: activePatient.vitals.pulse === '—' ? '' : activePatient.vitals.pulse,
+      bp: activePatient.vitals.bp === '—' ? '' : activePatient.vitals.bp,
+      spo2: activePatient.vitals.spo2 === '—' ? '' : activePatient.vitals.spo2,
+      temp: activePatient.vitals.temp === '—' ? '' : activePatient.vitals.temp,
+      cns: examCns,
+      cvs: examCvs,
+      rs: examRs,
+      pa: examPa,
+      advice: patientAdvice,
+      chiefComplaint: chiefComplaint || activePatient.history,
+      diagnosis,
+      clinicalNotes,
+      followUpDate,
+      rxList: [...rxList],
+      labOrders: DIAGNOSTIC_CATALOG.filter((d) => selectedOrders.includes(d.id)).map((d) => d.testName),
+      doctor: {
+        name: doctorProfile.name,
+        stampName: doctorProfile.stampName,
+        stampSpecialty: doctorProfile.stampSpecialty,
+        regNo: doctorProfile.regNo,
+      },
+    }
+  }
+
+  const openPrintPreview = (shouldAutoPrint = false) => {
+    const snap = buildPrintData()
+    if (!snap) return
+    setAutoPrint(shouldAutoPrint)
+    setPrintData(snap)
+  }
+
+  const submitAndPrint = () => {
+    const snap = buildPrintData()
+    if (!snap) return
+    setAutoPrint(true)
+    setPrintData(snap)
+    dispatchOrdersAndComplete(false)
+  }
+
   const downloadPrescription = () => {
     if (!activePatient || rxList.length === 0) return
     const lines = [
-      'JEEVAN HOSPITAL, KON DAGAON',
+      'JEEVAN HOSPITAL, KONDAGAON',
       'E-Prescription',
       '================================',
-      `Doctor:  Dr. Suman Nag (Cardiology / General Medicine)`,
+      `Doctor:  ${doctorProfile.name} (${doctorProfile.specialty})`,
+      `Degrees: ${doctorProfile.degrees}`,
       `Patient: ${activePatient.name} (Token #${activePatient.token})`,
       `Date:    ${new Date().toISOString().slice(0, 10)}`,
       '',
@@ -281,7 +410,7 @@ export default function DoctorPanel() {
       '',
       '================================',
       'Jeevan Hospital, Kondagaon, Chhattisgarh',
-      'Ph: 07742-222100 | Emergency: 102 / 108',
+      'Ph: 7974503182 · 9509643085',
     ]
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -299,10 +428,11 @@ export default function DoctorPanel() {
   }
 
   const tabs = [
-    { id: 'queue', label: 'My OPD Queue' },
+    { id: 'queue', label: 'Profile & Queue' },
     { id: 'present', label: 'Who is Present' },
     { id: 'consultation', label: 'Consultation EMR' },
     { id: 'prescription', label: 'E-Prescription Builder' },
+    { id: 'admissions', label: 'IPD Admissions' },
     { id: 'orders', label: 'Diagnostic Orders' },
   ]
 
@@ -319,7 +449,7 @@ export default function DoctorPanel() {
       role="doctor"
       roleLabel="Doctor EMR"
       title="Doctor Consultation Portal"
-      subtitle="Comprehensive EMR, live token queue, bilingual prescription builder & PC&PNDT ordering."
+      subtitle="Doctor profile, live patient queue, EMR notes, e-prescription builder & diagnostic ordering."
       tabs={tabs}
       activeTab={tab}
       onTabChange={setTab}
@@ -336,6 +466,64 @@ export default function DoctorPanel() {
 
       {tab === 'queue' && (
         <div className="space-y-6">
+          {/* 1. Doctor Profile Section */}
+          <section className={`${doctorProfile.meshClass} rounded-3xl p-5 sm:p-7 text-white shadow-lg border border-white/15`}>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+                <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden bg-white/15 backdrop-blur-md border border-white/25 shrink-0 shadow-md">
+                  <Image
+                    src={doctorProfile.photo}
+                    alt={doctorProfile.name}
+                    fill
+                    sizes="112px"
+                    className="object-cover object-top"
+                  />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider bg-white/20 backdrop-blur-md border border-white/25 px-2.5 py-0.5 rounded-full">
+                      <ShieldCheckIcon size={12} /> {doctorProfile.id}
+                    </span>
+                    <span className="text-[11px] font-semibold bg-black/15 border border-white/15 px-2.5 py-0.5 rounded-full">
+                      {doctorProfile.specialty}
+                    </span>
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{doctorProfile.name}</h2>
+                  <p className="text-sm text-white/90 font-medium mt-1">{doctorProfile.degrees}</p>
+                  <p className="text-xs text-white/80 mt-1">
+                    Jeevan Hospital, Kondagaon, Chhattisgarh · Helpline: 797450 3182 · 950964 3085
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 mt-3">
+                    {doctorProfile.focusAreas.map((area) => (
+                      <span
+                        key={area}
+                        className="text-[11px] font-semibold bg-white/15 border border-white/20 px-2.5 py-0.5 rounded-full"
+                      >
+                        {area}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex sm:flex-col items-stretch sm:items-end gap-2.5 shrink-0">
+                <Link
+                  href={doctorProfile.queueHref}
+                  className="inline-flex items-center justify-center gap-2 bg-white text-slate-900 hover:bg-slate-100 font-bold text-xs px-4 py-2.5 rounded-xl shadow-sm transition"
+                >
+                  Open Live TV Queue →
+                </Link>
+                <Link
+                  href="/queue"
+                  className="inline-flex items-center justify-center gap-2 bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold text-xs px-4 py-2 rounded-xl transition"
+                >
+                  Dual-Doctor Board
+                </Link>
+              </div>
+            </div>
+          </section>
+
+          {/* 2. Patients in Queue */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <StatCard label="Waiting in Queue" value={stats.inQueue} accent="teal" />
             <StatCard label="Currently Seeing" value={stats.inConsult} accent="blue" />
@@ -343,63 +531,165 @@ export default function DoctorPanel() {
             <StatCard label="E-Prescriptions Issued" value={stats.prescriptionsSent} />
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="font-bold text-slate-900">Live Consultation Queue — Dr. Suman Nag (Cardiology / Gen Med)</h3>
-              <span className="text-xs font-semibold text-slate-500">Chamber #4 · OPD Wing A</span>
+          <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+            <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-slate-900">
+                  Patients in Queue — {doctorProfile.name}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {doctorProfile.specialty} · {activeQueue.length} active {activeQueue.length === 1 ? 'patient' : 'patients'} waiting / in consultation
+                </p>
+              </div>
+              <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setShowAllOpd(false)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    !showAllOpd ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  My Queue
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAllOpd(true)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    showAllOpd ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  All OPD
+                </button>
+              </div>
             </div>
             <div className="divide-y divide-slate-100">
-              {queue.map((p) => (
-                <div key={p.token} className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition ${p.token === activeToken ? 'bg-teal-50/50' : 'hover:bg-slate-50'}`}>
-                  <div className="flex items-center gap-4">
-                    <span className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg ${
-                      p.status === 'in_consultation' ? 'bg-teal-600 text-white shadow-sm' :
-                      p.status === 'completed' ? 'bg-slate-200 text-slate-600' : 'bg-slate-900 text-white'
-                    }`}>
-                      #{p.token}
-                    </span>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className="font-bold text-slate-900 text-base">{p.name}</p>
-                        <span className="text-xs text-slate-500">({p.age} yrs · {p.gender})</span>
-                        {p.status === 'in_consultation' && (
-                          <span className="text-[10px] font-black uppercase tracking-wider bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full">
-                            Active Consultation
-                          </span>
-                        )}
-                        {p.status === 'completed' && (
-                          <span className="text-[10px] font-black uppercase tracking-wider bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
-                            Completed
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-slate-500 mt-0.5">{p.history}</p>
-                      <div className="flex items-center gap-3 mt-1.5 text-[11px] font-semibold text-slate-600">
-                        <span>BP: <strong className="text-slate-900">{p.vitals.bp}</strong></span>
-                        <span>Pulse: <strong className="text-slate-900">{p.vitals.pulse}</strong></span>
-                        <span>SpO2: <strong className="text-slate-900">{p.vitals.spo2}</strong></span>
-                        <span>Temp: <strong className="text-slate-900">{p.vitals.temp}</strong></span>
+              {activeQueue.length === 0 ? (
+                <div className="px-5 py-12 text-center">
+                  <StethoscopeIcon size={28} className="text-slate-300 mx-auto mb-2" />
+                  <p className="text-sm font-bold text-slate-700">No active patients in queue</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Appointments waiting for {doctorProfile.name} will appear here automatically.
+                  </p>
+                </div>
+              ) : (
+                activeQueue.map((p) => (
+                  <div key={p.token} className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition ${p.token === activeToken ? 'bg-teal-50/50' : 'hover:bg-slate-50'}`}>
+                    <div className="flex items-center gap-4">
+                      <span className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg ${
+                        p.status === 'in_consultation' ? 'bg-teal-600 text-white shadow-sm' : 'bg-slate-900 text-white'
+                      }`}>
+                        #{p.token}
+                      </span>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-bold text-slate-900 text-base">{p.name}</p>
+                          <span className="text-xs text-slate-500">({p.age} yrs · {p.gender})</span>
+                          {p.status === 'in_consultation' && (
+                            <span className="text-[10px] font-black uppercase tracking-wider bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full">
+                              Active Consultation
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">{p.history}</p>
+                        <div className="flex flex-wrap items-center gap-3 mt-1.5 text-[11px] font-semibold text-slate-600">
+                          <span>BP: <strong className="text-slate-900">{p.vitals.bp}</strong></span>
+                          <span>Pulse: <strong className="text-slate-900">{p.vitals.pulse}</strong></span>
+                          <span>SpO2: <strong className="text-slate-900">{p.vitals.spo2}</strong></span>
+                          <span>Temp: <strong className="text-slate-900">{p.vitals.temp}</strong></span>
+                        </div>
                       </div>
                     </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={() => startConsultation(p.token)}
+                        className={`text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 transition ${
+                          p.token === activeToken ? 'bg-teal-600 text-white shadow-sm' : 'bg-slate-900 hover:bg-slate-800 text-white'
+                        }`}
+                      >
+                        <StethoscopeIcon size={14} /> Open EMR Notes
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                ))
+              )}
+            </div>
+          </section>
+
+          {/* 3. Completed Patients */}
+          <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                  <CheckCircleIcon size={16} className="text-emerald-600" />
+                  Completed Patients
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {completedQueue.length} {completedQueue.length === 1 ? 'patient' : 'patients'} finished consultation today
+                </p>
+              </div>
+              <span className="text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full">
+                {completedQueue.length} Completed
+              </span>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {completedQueue.length === 0 ? (
+                <div className="px-5 py-8 text-center text-xs text-slate-400">
+                  No completed consultations yet today.
+                </div>
+              ) : (
+                completedQueue.map((p) => (
+                  <div key={p.token} className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50/20 hover:bg-emerald-50/40 transition">
+                    <div className="flex items-center gap-3.5">
+                      <span className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-black text-sm shrink-0">
+                        #{p.token}
+                      </span>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-bold text-slate-900 text-sm">{p.name}</p>
+                          <span className="text-xs text-slate-500">({p.age} yrs · {p.gender})</span>
+                          <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+                            Completed
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">{p.history}</p>
+                      </div>
+                    </div>
                     <button
-                      onClick={() => startConsultation(p.token)}
-                      className={`text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 transition ${
-                        p.token === activeToken ? 'bg-teal-600 text-white shadow-sm' : 'bg-slate-900 hover:bg-slate-800 text-white'
-                      }`}
+                      type="button"
+                      onClick={() => {
+                        setActiveToken(p.token)
+                        setTab('consultation')
+                      }}
+                      className="text-xs font-bold px-3.5 py-2 rounded-xl border border-slate-300 hover:border-slate-500 text-slate-700 self-start sm:self-auto transition"
                     >
-                      <StethoscopeIcon size={14} /> Open EMR Notes
+                      View Notes
                     </button>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
-          </div>
+          </section>
         </div>
       )}
 
-      {tab === 'consultation' && (
+      {tab === 'consultation' && !activePatient && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-xs">
+          <StethoscopeIcon size={32} className="text-slate-300 mx-auto mb-3" />
+          <h3 className="text-base font-bold text-slate-900">No active patient selected</h3>
+          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+            There are currently no patients in {doctorProfile.name}&apos;s queue. Return to Profile &amp; Queue to select a patient once booked.
+          </p>
+          <button
+            type="button"
+            onClick={() => setTab('queue')}
+            className="mt-4 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition"
+          >
+            Back to Profile &amp; Queue
+          </button>
+        </div>
+      )}
+
+      {tab === 'consultation' && activePatient && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-5">
             {/* Vitals Banner */}
@@ -518,7 +808,10 @@ export default function DoctorPanel() {
         <div className="space-y-6">
           <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
             <h3 className="font-bold text-slate-900 mb-3 text-base flex items-center gap-2">
-              <PillIcon size={18} className="text-teal-600" /> Prescribe Medicines for Token #{activePatient.token} ({activePatient.name})
+              <PillIcon size={18} className="text-teal-600" />{' '}
+              {activePatient
+                ? `Prescribe Medicines for Token #${activePatient.token} (${activePatient.name})`
+                : 'Prescribe Medicines (No active patient selected)'}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
               <input
@@ -569,6 +862,42 @@ export default function DoctorPanel() {
                 <PlusIcon size={14} /> Add Medicine
               </button>
             </div>
+            {selectedMedStock && (
+              <div
+                className={`mt-3 rounded-xl px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2 border ${
+                  !selectedMedStock.found || selectedMedStock.status === 'out'
+                    ? 'bg-slate-50 border-slate-200 text-slate-600'
+                    : selectedMedStock.status === 'critical'
+                      ? 'bg-red-50 border-red-200 text-red-700'
+                      : selectedMedStock.status === 'low_stock'
+                        ? 'bg-amber-50 border-amber-200 text-amber-800'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                }`}
+              >
+                <span className="font-semibold">
+                  {!selectedMedStock.found
+                    ? `Pharmacy Stock: "${newRx.name}" is not listed in current pharmacy inventory.`
+                    : selectedMedStock.status === 'out'
+                      ? `Pharmacy Stock: Out of Stock (0 units)`
+                      : `Pharmacy Stock: ${selectedMedStock.totalQty} units available (${
+                          selectedMedStock.status === 'in_stock'
+                            ? 'In Stock'
+                            : selectedMedStock.status === 'low_stock'
+                              ? 'Low Stock'
+                              : 'Critical Stock'
+                        })`}
+                </span>
+                {selectedMedStock.found && selectedMedStock.batches.length > 0 && (
+                  <span className="text-[11px] font-mono opacity-80">
+                    Batch {selectedMedStock.batches[0].batch}
+                    {selectedMedStock.batches[0].expiry && selectedMedStock.batches[0].expiry !== '—'
+                      ? ` · Exp ${selectedMedStock.batches[0].expiry}`
+                      : ''}
+                    {selectedMedStock.batches.length > 1 ? ` (+${selectedMedStock.batches.length - 1} more)` : ''}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="bg-white border border-teal-200 rounded-2xl shadow-sm overflow-hidden">
@@ -578,7 +907,7 @@ export default function DoctorPanel() {
                 Medicine Library
                 <span className="text-xs font-semibold text-slate-500">({libraryResults.length} of {MEDICINE_LIBRARY.length})</span>
               </h4>
-              <p className="text-xs text-slate-500 mt-0.5">Click any medicine to auto-fill dosage, frequency and duration in the form above.</p>
+              <p className="text-xs text-slate-500 mt-0.5">Click any medicine to auto-fill dosage, frequency and duration in the form above. Live pharmacy stock is shown beside each medicine.</p>
               <div className="mt-3 flex flex-col sm:flex-row gap-2">
                 <div className="relative flex-1">
                   <SearchIcon size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -606,24 +935,46 @@ export default function DoctorPanel() {
               {libraryResults.length === 0 ? (
                 <div className="px-5 py-8 text-center text-sm text-slate-500">No medicines match "{libSearch}" in this category.</div>
               ) : (
-                libraryResults.map((med) => (
-                  <button
-                    key={med.name}
-                    onClick={() => pickFromLibrary(med)}
-                    className="w-full px-5 py-3 flex items-center justify-between gap-3 hover:bg-teal-50 text-left transition group"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <PillIcon size={18} className="text-teal-600 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="font-bold text-slate-900 text-sm truncate">{med.name}</p>
-                        <p className="text-xs text-slate-500 mt-0.5 truncate">
-                          {med.category} · ₹{med.pricePerUnit}/unit · Default: {med.defaultDosage}, {med.defaultFrequency}, {med.defaultDuration}
-                        </p>
+                libraryResults.map((med) => {
+                  const stockInfo = findPharmacyStock(med.name)
+                  return (
+                    <button
+                      key={med.name}
+                      onClick={() => pickFromLibrary(med)}
+                      className="w-full px-5 py-3 flex items-center justify-between gap-3 hover:bg-teal-50 text-left transition group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <PillIcon size={18} className="text-teal-600 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900 text-sm truncate">{med.name}</p>
+                          <p className="text-xs text-slate-500 mt-0.5 truncate">
+                            {med.category} · ₹{med.pricePerUnit}/unit · Default: {med.defaultDosage}, {med.defaultFrequency}, {med.defaultDuration}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    <span className="text-xs font-bold text-teal-600 group-hover:underline shrink-0">Select</span>
-                  </button>
-                ))
+                      <div className="flex items-center gap-2 shrink-0">
+                        {stockInfo && stockInfo.found ? (
+                          <span
+                            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                              stockInfo.status === 'in_stock'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : stockInfo.status === 'low_stock'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                  : 'bg-red-50 text-red-700 border-red-200'
+                            }`}
+                          >
+                            {stockInfo.totalQty > 0 ? `${stockInfo.totalQty} in stock` : 'Out of stock'}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border bg-slate-50 text-slate-500 border-slate-200">
+                            Not in stock
+                          </span>
+                        )}
+                        <span className="text-xs font-bold text-teal-600 group-hover:underline shrink-0">Select</span>
+                      </div>
+                    </button>
+                  )
+                })
               )}
             </div>
           </div>
@@ -634,43 +985,197 @@ export default function DoctorPanel() {
               <span className="text-xs text-slate-400">{rxList.length} items added</span>
             </div>
             <div className="divide-y divide-slate-100">
-              {rxList.map((item) => (
-                <div key={item.id} className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50">
-                  <div>
-                    <p className="font-bold text-slate-900 text-sm">
-                      {item.name} <span className="text-slate-500 font-semibold">({item.dosage})</span>
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {item.frequency} · Duration: {item.duration} · Instructions: {item.instructions}
-                    </p>
+              {rxList.map((item) => {
+                const stockInfo = findPharmacyStock(item.name)
+                return (
+                  <div key={item.id} className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-bold text-slate-900 text-sm">
+                          {item.name} <span className="text-slate-500 font-semibold">({item.dosage})</span>
+                        </p>
+                        {stockInfo && stockInfo.found ? (
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                              stockInfo.status === 'in_stock'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : stockInfo.status === 'low_stock'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                  : 'bg-red-50 text-red-700 border-red-200'
+                            }`}
+                          >
+                            {stockInfo.totalQty > 0 ? `${stockInfo.totalQty} in stock` : 'Out of stock'}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-slate-50 text-slate-500 border-slate-200">
+                            Not in pharmacy stock
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {item.frequency} · Duration: {item.duration} · Instructions: {item.instructions}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => removePrescriptionItem(item.id)}
+                      className="p-2 text-slate-400 hover:text-red-600 rounded-lg transition"
+                    >
+                      <TrashIcon size={16} />
+                    </button>
                   </div>
-                  <button
-                    onClick={() => removePrescriptionItem(item.id)}
-                    className="p-2 text-slate-400 hover:text-red-600 rounded-lg transition"
-                  >
-                    <TrashIcon size={16} />
-                  </button>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </div>
 
-          <button
-            onClick={downloadPrescription}
-            disabled={rxList.length === 0}
-            className="w-full bg-lime-500 hover:bg-lime-600 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold text-sm py-4 rounded-2xl flex items-center justify-center gap-2 transition shadow-sm"
-          >
-            <DownloadIcon size={16} /> Download / Print E-Prescription
-          </button>
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <h4 className="font-bold text-slate-900 text-sm mb-3">
+              Letterhead Clinical Details <span className="text-xs font-normal text-slate-400">(Printed on Jeevan Hospital Pad)</span>
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <input
+                type="text"
+                placeholder="Address (e.g. Kondagaon)"
+                value={patientAddress}
+                onChange={(e) => setPatientAddress(e.target.value)}
+                className="sm:col-span-2 px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
+              />
+              <input
+                type="text"
+                placeholder="Weight (e.g. 62 kg)"
+                value={patientWeight}
+                onChange={(e) => setPatientWeight(e.target.value)}
+                className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
+              />
+              <input
+                type="text"
+                placeholder="CNS (e.g. NAD)"
+                value={examCns}
+                onChange={(e) => setExamCns(e.target.value)}
+                className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
+              />
+              <input
+                type="text"
+                placeholder="CVS (e.g. NAD)"
+                value={examCvs}
+                onChange={(e) => setExamCvs(e.target.value)}
+                className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
+              />
+              <input
+                type="text"
+                placeholder="R/S (e.g. NAD)"
+                value={examRs}
+                onChange={(e) => setExamRs(e.target.value)}
+                className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
+              />
+              <input
+                type="text"
+                placeholder="PA (e.g. Soft)"
+                value={examPa}
+                onChange={(e) => setExamPa(e.target.value)}
+                className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
+              />
+              <input
+                type="text"
+                placeholder="Advice (e.g. Rest, plenty of fluids)"
+                value={patientAdvice}
+                onChange={(e) => setPatientAdvice(e.target.value)}
+                className="sm:col-span-2 px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-teal-500 outline-none"
+              />
+            </div>
+          </div>
 
-          {rxList.length > 0 && (
+          {/* Diagnostic Orders / Investigations (submitted together with Rx) */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                  <UltrasoundIcon size={16} className="text-teal-600" />
+                  Diagnostic Tests / Investigations
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Select tests to print on the prescription pad and send directly to the Lab portal on submit.
+                </p>
+              </div>
+              <span className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-full self-start sm:self-auto">
+                {selectedOrders.length} selected
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {DIAGNOSTIC_CATALOG.map((item) => {
+                const isSelected = selectedOrders.includes(item.id)
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => toggleOrder(item.id)}
+                    className={`text-left border rounded-xl px-3.5 py-2.5 transition flex items-center justify-between gap-2 cursor-pointer ${
+                      isSelected
+                        ? 'bg-teal-50 border-teal-500 ring-1 ring-teal-500/20'
+                        : 'bg-slate-50/50 border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate">{item.testName}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {item.category}{item.requiresFormF ? ' · Form F required' : ''}
+                      </p>
+                    </div>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                      isSelected ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-600'
+                    }`}>
+                      {isSelected ? 'Added' : '+ Add'}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {selectedOrders.includes('d1') && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 text-[11px] text-amber-900">
+                <strong>PC&amp;PNDT Notice:</strong> Ordering Obstetric Ultrasound / Sonography requires mandatory Form F declaration prior to lab execution.
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
-              onClick={releaseVisit}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-4 rounded-2xl flex items-center justify-center gap-2 transition shadow-sm"
+              type="button"
+              onClick={() => openPrintPreview(false)}
+              disabled={!activePatient}
+              className="w-full bg-white hover:bg-slate-50 border-2 border-[#28487a] disabled:opacity-40 disabled:cursor-not-allowed text-[#28487a] font-bold text-sm py-4 rounded-2xl flex items-center justify-center gap-2 transition shadow-xs"
             >
-              <UserCheckIcon size={16} /> Release to Pharmacy & Call Next Patient
+              <FileTextIcon size={16} /> Preview / Print Letterhead
             </button>
-          )}
+            <button
+              type="button"
+              onClick={submitAndPrint}
+              disabled={!activePatient || (rxList.length === 0 && selectedOrders.length === 0)}
+              className="w-full bg-[#28487a] hover:bg-[#1d365c] disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm py-4 rounded-2xl flex items-center justify-center gap-2 transition shadow-sm"
+            >
+              <CheckCircleIcon size={16} /> Submit &amp; Print Prescription
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={downloadPrescription}
+              disabled={!activePatient || rxList.length === 0}
+              className="w-full bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-800 font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 transition"
+            >
+              <DownloadIcon size={14} /> Download Text Copy (.txt)
+            </button>
+            <button
+              type="button"
+              onClick={releaseVisit}
+              disabled={!activePatient || (rxList.length === 0 && selectedOrders.length === 0)}
+              className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 transition"
+            >
+              <UserCheckIcon size={14} /> Submit to Pharmacy/Lab &amp; Call Next
+            </button>
+          </div>
         </div>
       )}
 
@@ -796,6 +1301,29 @@ export default function DoctorPanel() {
             })}
           </div>
         </div>
+      )}
+      {tab === 'admissions' && (
+        <AdmissionsPanel
+          actor="doctor"
+          defaultDoctor={doctorProfile.name}
+          prefill={
+            activePatient
+              ? {
+                  name: activePatient.name,
+                  age: activePatient.age,
+                  gender: activePatient.gender,
+                  dept: activePatient.dept,
+                }
+              : null
+          }
+        />
+      )}
+      {printData && (
+        <PrintablePrescription
+          data={printData}
+          autoPrint={autoPrint}
+          onClose={() => setPrintData(null)}
+        />
       )}
     </StaffShell>
   )

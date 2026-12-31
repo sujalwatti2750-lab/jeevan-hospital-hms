@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import StaffShell, { StatCard } from '@/components/StaffShell'
+import AdmissionsPanel from '@/components/AdmissionsPanel'
+import StaffProfileBanner from '@/components/StaffProfileBanner'
 import {
   useHmsState,
   addAppointmentToStore,
@@ -21,7 +23,7 @@ import {
   CalendarIcon,
 } from '@/components/icons/MedicalIcons'
 
-type QueueStatus = 'waiting' | 'checked_in' | 'with_doctor' | 'completed' | 'no_show'
+type QueueStatus = 'waiting' | 'checked_in' | 'with_doctor' | 'completed' | 'no_show' | 'cancelled'
 
 interface QueuePatient {
   token: number
@@ -54,7 +56,7 @@ interface InvoiceRow {
   token: number
   items: string
   amount: number
-  status: 'paid' | 'pending'
+  status: 'paid' | 'pending' | 'cancelled'
   method: string
 }
 
@@ -76,37 +78,13 @@ const TRIAGE_LEVELS: Record<VitalsRecord['triage'], { label: string; cls: string
   red: { label: 'Urgent', cls: 'bg-red-100 text-red-700' },
 }
 
-const INITIAL_QUEUE: QueuePatient[] = [
-  { token: 3, name: 'Anil Sharma', age: 42, gender: 'Male', phone: '98••• ••210', dept: 'Cardiology', doctor: 'Dr. Suman Nag', fee: 500, status: 'with_doctor', payment: 'paid', time: '09:15' },
-  { token: 5, name: 'Ramesh Verma', age: 55, gender: 'Male', phone: '94••• ••876', dept: 'Diabetes', doctor: 'Dr. O.P. Nag', fee: 300, status: 'checked_in', payment: 'paid', time: '09:32' },
-  { token: 7, name: 'Kavita Singh', age: 34, gender: 'Female', phone: '97••• ••045', dept: 'Cardiology', doctor: 'Dr. Suman Nag', fee: 500, status: 'checked_in', payment: 'paid', time: '09:40' },
-  { token: 9, name: 'Mohan Gupta', age: 61, gender: 'Male', phone: '90••• ••332', dept: 'Asthma', doctor: 'Dr. O.P. Nag', fee: 300, status: 'waiting', payment: 'pending', time: '09:48' },
-  { token: 11, name: 'Sunita Bai', age: 48, gender: 'Female', phone: '99••• ••519', dept: 'Orthopedics', doctor: 'Dr. O.P. Nag', fee: 300, status: 'waiting', payment: 'pending', time: '09:55' },
-  { token: 13, name: 'Rajesh Kumar', age: 29, gender: 'Male', phone: '88••• ••674', dept: 'Hypertension', doctor: 'Dr. Suman Nag', fee: 500, status: 'waiting', payment: 'pending', time: '10:02' },
-  { token: 15, name: 'Lakshmi Devi', age: 67, gender: 'Female', phone: '91••• ••938', dept: 'Diabetes', doctor: 'Dr. O.P. Nag', fee: 300, status: 'completed', payment: 'paid', time: '08:50' },
-  { token: 17, name: 'Bharat Sahu', age: 38, gender: 'Male', phone: '96••• ••127', dept: 'Asthma', doctor: 'Dr. O.P. Nag', fee: 300, status: 'completed', payment: 'paid', time: '08:35' },
-]
-
-const INITIAL_CALLBACKS: CallbackRow[] = [
-  { id: 'cb1', name: 'Premlata Markam', phone: '982•• ••44', reason: 'Sonography appointment enquiry', dept: 'Radiology', status: 'pending', time: '09:12' },
-  { id: 'cb2', name: 'Dinesh Baghel', phone: '975•• ••81', reason: 'Pathology report collection', dept: 'Laboratory', status: 'pending', time: '08:47' },
-  { id: 'cb3', name: 'Shanti Netam', phone: '916•• ••09', reason: 'Follow-up booking with Dr. O.P. Nag', dept: 'Diabetes', status: 'contacted', time: 'Yesterday' },
-]
-
-const INITIAL_INVOICES: InvoiceRow[] = [
-  { id: 'INV-2026-041', patient: 'Anil Sharma', token: 3, items: 'OPD Consult · ECG', amount: 800, status: 'paid', method: 'UPI' },
-  { id: 'INV-2026-042', patient: 'Lakshmi Devi', token: 15, items: 'OPD Consult · HbA1c', amount: 550, status: 'paid', method: 'Cash' },
-  { id: 'INV-2026-043', patient: 'Bharat Sahu', token: 17, items: 'OPD Consult', amount: 300, status: 'paid', method: 'UPI' },
-  { id: 'INV-2026-044', patient: 'Mohan Gupta', token: 9, items: 'OPD Consult', amount: 300, status: 'pending', method: '—' },
-  { id: 'INV-2026-045', patient: 'Sunita Bai', token: 11, items: 'OPD Consult', amount: 300, status: 'pending', method: '—' },
-]
-
 const STATUS_BADGE: Record<QueueStatus, { label: string; cls: string }> = {
   waiting: { label: 'Waiting', cls: 'bg-slate-100 text-slate-600' },
   checked_in: { label: 'Checked In', cls: 'bg-blue-100 text-blue-700' },
   with_doctor: { label: 'With Doctor', cls: 'bg-teal-100 text-teal-700' },
   completed: { label: 'Completed', cls: 'bg-emerald-100 text-emerald-700' },
   no_show: { label: 'No-Show', cls: 'bg-red-100 text-red-700' },
+  cancelled: { label: 'Cancelled', cls: 'bg-slate-100 text-slate-400 line-through' },
 }
 
 export default function ReceptionPanel() {
@@ -220,6 +198,7 @@ export default function ReceptionPanel() {
     { id: 'queue', label: "Today's OPD Queue" },
     { id: 'vitals', label: 'Vitals & Triage' },
     { id: 'register', label: 'Walk-in Registration' },
+    { id: 'admissions', label: 'IPD Admissions' },
     { id: 'callbacks', label: 'Callback Requests' },
     { id: 'billing', label: 'Invoices & Billing' },
   ]
@@ -236,6 +215,13 @@ export default function ReceptionPanel() {
     >
       {tab === 'queue' && (
         <div className="space-y-6">
+          <StaffProfileBanner
+            fallbackName="Front Desk Reception"
+            fallbackId="REC-001"
+            fallbackRole="Front Desk / Nursing"
+            department="OPD Check-In · Vitals & Triage · IPD Admissions"
+            meshClass="card-mesh-cobalt"
+          />
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <StatCard label="Patients Seen" value={stats.seen} accent="teal" />
             <StatCard label="In Queue" value={stats.inQueue} accent="blue" />
@@ -487,7 +473,7 @@ export default function ReceptionPanel() {
               <div>
                 <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Department</label>
                 <select value={walkIn.dept} onChange={(e) => setWalkIn({ ...walkIn, dept: e.target.value })} className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm bg-white outline-none">
-                  {['General OPD', 'Cardiology', 'Diabetes', 'Asthma', 'Hypertension', 'Orthopedics', 'Dermatology'].map((d) => (
+                  {['General OPD', 'Gynaecology', 'Diabetes', 'Asthma', 'Hypertension', 'Orthopedics', 'Dermatology'].map((d) => (
                     <option key={d}>{d}</option>
                   ))}
                 </select>
@@ -571,7 +557,7 @@ export default function ReceptionPanel() {
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2">
               <ReceiptIcon size={18} className="text-teal-600" />
-              <h3 className="font-bold text-slate-900">Invoices — {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</h3>
+              <h3 className="font-bold text-slate-900">Invoices</h3>
             </div>
             <div className="divide-y divide-slate-100">
               {invoices.map((inv) => (
@@ -597,6 +583,9 @@ export default function ReceptionPanel() {
             </div>
           </div>
         </div>
+      )}
+      {tab === 'admissions' && (
+        <AdmissionsPanel actor="reception" />
       )}
     </StaffShell>
   )

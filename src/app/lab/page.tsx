@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import StaffShell, { StatCard } from '@/components/StaffShell'
+import StaffProfileBanner from '@/components/StaffProfileBanner'
 import {
   useHmsState,
   verifyFormFInStore,
@@ -45,79 +46,7 @@ interface PublishedReport {
   downloadUrl: string
 }
 
-const INITIAL_LAB_ORDERS: LabOrder[] = [
-  {
-    id: 'LAB-2026-081',
-    patientName: 'Anil Sharma',
-    patientPhone: '98••• ••210',
-    doctorName: 'Dr. Suman Nag',
-    serviceName: '12-Lead Electrocardiogram (ECG)',
-    category: 'Cardiology',
-    requiresFormF: false,
-    formFVerified: false,
-    status: 'report_ready',
-    orderTime: '09:20 AM',
-  },
-  {
-    id: 'LAB-2026-082',
-    patientName: 'Premlata Markam',
-    patientPhone: '982•• ••44',
-    doctorName: 'Dr. Suman Nag',
-    serviceName: 'Obstetric Ultrasound (Pelvis / Abdomen)',
-    category: 'Radiology',
-    requiresFormF: true,
-    formFVerified: false,
-    status: 'pending',
-    orderTime: '09:45 AM',
-  },
-  {
-    id: 'LAB-2026-083',
-    patientName: 'Ramesh Verma',
-    patientPhone: '94••• ••876',
-    doctorName: 'Dr. O.P. Nag',
-    serviceName: 'Glycated Hemoglobin (HbA1c)',
-    category: 'Pathology',
-    requiresFormF: false,
-    formFVerified: false,
-    status: 'processing',
-    orderTime: '10:05 AM',
-  },
-  {
-    id: 'LAB-2026-084',
-    patientName: 'Sunita Bai',
-    patientPhone: '99••• ••519',
-    doctorName: 'Dr. O.P. Nag',
-    serviceName: 'Complete Blood Count (CBC)',
-    category: 'Pathology',
-    requiresFormF: false,
-    formFVerified: false,
-    status: 'pending',
-    orderTime: '10:15 AM',
-  },
-]
 
-const INITIAL_REPORTS: PublishedReport[] = [
-  {
-    id: 'REP-901',
-    orderId: 'LAB-2026-078',
-    patientName: 'Bharat Sahu',
-    serviceName: 'Chest X-Ray PA View',
-    category: 'Radiology',
-    verifiedBy: 'Dr. R.K. Patel (Radiologist)',
-    publishDate: '2026-12-29 08:45 AM',
-    downloadUrl: '#',
-  },
-  {
-    id: 'REP-902',
-    orderId: 'LAB-2026-079',
-    patientName: 'Lakshmi Devi',
-    serviceName: 'Lipid Profile Complete',
-    category: 'Pathology',
-    verifiedBy: 'Dr. A. Minj (Pathologist)',
-    publishDate: '2026-12-29 09:10 AM',
-    downloadUrl: '#',
-  },
-]
 
 export default function LabPanel() {
   const hms = useHmsState()
@@ -187,6 +116,13 @@ export default function LabPanel() {
 
       {tab === 'orders' && (
         <div className="space-y-6">
+          <StaffProfileBanner
+            fallbackName="Diagnostics & Radiology"
+            fallbackId="LAB-001"
+            fallbackRole="Lab & Radiology"
+            department="Sonography · X-Ray · ECG · Pathology · Form F Compliance"
+            meshClass="card-mesh-cobalt"
+          />
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <StatCard label="Pending Orders" value={stats.pending} accent="blue" />
             <StatCard label="Awaiting Form F" value={stats.awaitingFormF} accent="red" />

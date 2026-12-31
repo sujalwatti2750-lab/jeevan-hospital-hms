@@ -35,7 +35,7 @@ export const en = {
   hospital: {
     name: 'Jeevan Hospital',
     address: 'Bazar Para, Kondagaon, Chhattisgarh 494226, India',
-    phone1: '7974495288',
+    phone1: '7974503182',
     phone2: '9509643085',
     tagline: '24-Hour Medical Facility',
   },
@@ -47,7 +47,7 @@ export const en = {
     ctaAppointment: 'Book Appointment',
     ctaCallback: 'Request Callback',
     emergency: 'Emergency Services',
-    emergencyPhone1: '+91 7974495288',
+    emergencyPhone1: '+91 7974503182',
     emergencyPhone2: '+91 9509643085',
   },
 

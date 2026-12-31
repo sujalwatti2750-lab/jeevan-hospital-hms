@@ -1,8 +1,10 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { ReactNode, useState } from 'react'
 import { useTranslation } from '@/lib/i18n'
+import { clearActiveSession } from '@/lib/hms-store'
 
 interface StaffShellProps {
   role: string
@@ -27,8 +29,14 @@ export default function StaffShell({
   children,
   headerAction,
 }: StaffShellProps) {
+  const router = useRouter()
   const { language, setLanguage } = useTranslation()
   const [menuOpen, setMenuOpen] = useState(false)
+
+  const handleLogout = () => {
+    clearActiveSession()
+    router.push('/login')
+  }
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col">
@@ -62,18 +70,26 @@ export default function StaffShell({
             </button>
 
             <Link
+              href="/attendance"
+              className="text-xs bg-teal-600/20 hover:bg-teal-600/30 text-teal-200 border border-teal-500/30 px-2.5 py-1.5 rounded font-semibold transition"
+            >
+              Attendance
+            </Link>
+
+            <Link
               href="/"
               className="hidden sm:block text-xs text-slate-400 hover:text-white"
             >
               ← Public site
             </Link>
 
-            <Link
-              href="/login"
+            <button
+              type="button"
+              onClick={handleLogout}
               className="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded font-medium"
             >
               Logout
-            </Link>
+            </button>
 
             {tabs && (
               <button

@@ -5,7 +5,15 @@ import { useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
 import StaffShell, { StatCard } from '@/components/StaffShell'
 import AdminAnalyticsDashboard from '@/components/AdminAnalyticsDashboard'
-import { useHmsState } from '@/lib/hms-store'
+import {
+  useHmsState,
+  addAdmissionInStore,
+  updateAdmissionStatusInStore,
+  addBroadcastInStore,
+  addDepartmentInStore,
+  saveClinicSettingsInStore,
+  type HmsAdmission,
+} from '@/lib/hms-store'
 import {
   UserCheckIcon,
   ShieldCheckIcon,
@@ -33,32 +41,8 @@ interface GalleryImage {
   uploadedAt: string
 }
 
-
 const ADMIN_ID = 'ADM-001'
-
-type AdmStatus = 'admitted' | 'critical' | 'stable' | 'discharged'
-
-interface Admission {
-  id: string
-  name: string
-  age: number
-  gender: string
-  dept: string
-  doctor: string
-  bed: string
-  admittedOn: string // ISO date
-  status: AdmStatus
-  daysInPatient?: number
-}
-
-const ADMISSIONS: Admission[] = [
-  { id: 'IPD-101', name: 'Anil Sharma', age: 42, gender: 'Male', dept: 'Cardiology', doctor: 'Dr. Suman Nag', bed: 'CCU-04', admittedOn: '2026-12-30', status: 'admitted' },
-  { id: 'IPD-102', name: 'Lakshmi Devi', age: 67, gender: 'Female', dept: 'Cardiology', doctor: 'Dr. Suman Nag', bed: 'GEN-11', admittedOn: '2026-12-30', status: 'critical' },
-  { id: 'IPD-098', name: 'Ramesh Verma', age: 55, gender: 'Male', dept: 'Diabetes', doctor: 'Dr. O.P. Nag', bed: 'MED-07', admittedOn: '2026-12-27', status: 'stable' },
-  { id: 'IPD-093', name: 'Mohan Gupta', age: 61, gender: 'Male', dept: 'Pulmonology', doctor: 'Dr. O.P. Nag', bed: 'GEN-02', admittedOn: '2026-12-19', status: 'admitted', daysInPatient: 11 },
-  { id: 'IPD-081', name: 'Kavita Singh', age: 34, gender: 'Female', dept: 'General', doctor: 'Dr. O.P. Nag', bed: 'GEN-09', admittedOn: '2026-12-05', status: 'discharged', daysInPatient: 22 },
-  { id: 'IPD-077', name: 'Bharat Sahu', age: 38, gender: 'Male', dept: 'Orthopedics', doctor: 'Dr. O.P. Nag', bed: 'OR-03', admittedOn: '2026-11-28', status: 'discharged', daysInPatient: 27 },
-]
+type AdmStatus = HmsAdmission['status']
 
 const ADM_STATUS: Record<AdmStatus, { label: string; cls: string }> = {
   admitted: { label: 'Admitted', cls: 'bg-teal-100 text-teal-700' },
@@ -81,43 +65,41 @@ function within(period: 'day' | 'week' | 'month', dateStr: string, now: Date): b
   return d >= start && d <= now
 }
 
-const departments = [
-  'Asthma',
-  'Hypertension',
-  'Diabetes',
-  'Cardiology',
-  'Nephrology',
-  'Epilepsy',
-  'Stroke',
-  'Dermatology',
-  'Orthopedics',
-  'Gastroenterology',
-  'Migraine',
-  'Urinary Care',
-  'Obstetrics & Gynaecology',
-]
-
-const auditSample = [
-  { ts: '2026-12-29 10:42', actor: 'lab-admin', action: 'verify_form_f', record: 'DO-1042' },
-  { ts: '2026-12-29 09:58', actor: 'reception', action: 'create_invoice', record: 'INV-2210' },
-  { ts: '2026-12-28 18:30', actor: 'doctor', action: 'prescription_issue', record: 'RX-2041' },
-  { ts: '2026-12-28 17:12', actor: 'admin', action: 'update_clinic_settings', record: 'settings' },
-]
-
 export default function AdminPanel() {
   const hms = useHmsState()
   const [tab, setTab] = useState('analytics')
   const [admissionFilter, setAdmissionFilter] = useState<'day' | 'week' | 'month' | 'all'>('all')
   const [admissionSort, setAdmissionSort] = useState<'date' | 'status' | 'name'>('date')
+  const [showAdmitForm, setShowAdmitForm] = useState(false)
+  const [admitForm, setAdmitForm] = useState({
+    name: '',
+    age: '',
+    gender: 'Male',
+    dept: 'General Medicine',
+    doctor: 'Dr. O.P. Nag',
+    bed: '',
+    status: 'admitted' as AdmStatus,
+  })
 
-  // Resolve "now" only in the browser so the prerender never calls new Date().
   const [now, setNow] = useState<Date | null>(null)
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     setNow(new Date())
   }, [])
 
-  // Registry (doctors, nurses, patients, beds) — loaded in the browser only.
+  // Clinic settings local form synced with store
+  const [settingsForm, setSettingsForm] = useState(hms.clinicSettings)
+  const [settingsSaved, setSettingsSaved] = useState(false)
+  useEffect(() => {
+    setSettingsForm(hms.clinicSettings)
+  }, [hms.clinicSettings])
+
+  // New department input
+  const [newDept, setNewDept] = useState('')
+
+  // Audit filter
+  const [auditFilter, setAuditFilter] = useState('')
+
+  // Registry
   const [registry, setRegistry] = useState<RegistryEntry[]>([])
   const [regRole, setRegRole] = useState<RegistryRole>('doctor')
   const [regFilter, setRegFilter] = useState<RegistryRole | 'all'>('all')
@@ -129,21 +111,19 @@ export default function AdminPanel() {
   const [regSearch, setRegSearch] = useState('')
   const [registryMsg, setRegistryMsg] = useState<string | null>(null)
 
-  // Broadcast state
+  // Broadcast
   const [broadcastMessage, setBroadcastMessage] = useState('')
   const [broadcastSuccess, setBroadcastSuccess] = useState<string | null>(null)
 
-  // Gallery state
+  // Gallery
   const [galleryImages, setGalleryImages] = useState<GalleryImage[]>([])
   const [galleryFile, setGalleryFile] = useState<File | null>(null)
   const [galleryCaption, setGalleryCaption] = useState('')
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     setRegistry(getRegistry())
   }, [])
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     const saved = localStorage.getItem('jeevan_gallery')
     if (saved) {
@@ -158,6 +138,7 @@ export default function AdminPanel() {
       setRegistryMsg('Enter a name to add.')
       return
     }
+    setRegistryMsg(null)
     const nowStr = now ? now.toISOString() : new Date().toISOString()
     const next = [
       ...registry,
@@ -192,6 +173,14 @@ export default function AdminPanel() {
     saveRegistry(next)
   }
 
+  const toggleStockManager = (id: string) => {
+    const next = registry.map((e) =>
+      e.id === id ? { ...e, canManageStock: !e.canManageStock } : e,
+    )
+    setRegistry(next)
+    saveRegistry(next)
+  }
+
   const removeRegistryEntry = (id: string) => {
     const next = registry.filter((e) => e.id !== id)
     setRegistry(next)
@@ -213,29 +202,68 @@ export default function AdminPanel() {
   })
 
   const filteredAdmissions = useMemo(() => {
-    const list = ADMISSIONS.filter((a) => {
+    const list = hms.admissions.filter((a) => {
       if (admissionFilter === 'all') return true
       if (!now) return true
       return within(admissionFilter, a.admittedOn, now)
     })
-    const sorted = [...list].sort((a, b) => {
+    return [...list].sort((a, b) => {
       if (admissionSort === 'name') return a.name.localeCompare(b.name)
       if (admissionSort === 'status') return a.status.localeCompare(b.status)
       return b.admittedOn.localeCompare(a.admittedOn)
     })
-    return sorted
-  }, [admissionFilter, admissionSort, now])
+  }, [hms.admissions, admissionFilter, admissionSort, now])
 
   const inpatientCensus = useMemo(() => {
-    const active = ADMISSIONS.filter((a) => a.status !== 'discharged')
+    const active = hms.admissions.filter((a) => a.status !== 'discharged')
     return {
       total: active.length,
       critical: active.filter((a) => a.status === 'critical').length,
       stable: active.filter((a) => a.status === 'stable').length,
-      admittedToday: now ? ADMISSIONS.filter((a) => within('day', a.admittedOn, now)).length : 0,
-      dischargedThisWeek: now ? ADMISSIONS.filter((a) => a.status === 'discharged' && within('week', a.admittedOn, now)).length : 0,
+      admittedToday: now ? hms.admissions.filter((a) => within('day', a.admittedOn, now)).length : 0,
+      dischargedThisWeek: now
+        ? hms.admissions.filter((a) => a.status === 'discharged' && within('week', a.admittedOn, now)).length
+        : 0,
     }
-  }, [now])
+  }, [hms.admissions, now])
+
+  const handleAdmitPatient = () => {
+    if (!admitForm.name.trim() || !admitForm.bed.trim()) return
+    addAdmissionInStore({
+      name: admitForm.name,
+      age: Number(admitForm.age) || 30,
+      gender: admitForm.gender,
+      dept: admitForm.dept,
+      doctor: admitForm.doctor,
+      bed: admitForm.bed,
+      status: admitForm.status,
+    })
+    setAdmitForm({ name: '', age: '', gender: 'Male', dept: 'General Medicine', doctor: 'Dr. O.P. Nag', bed: '', status: 'admitted' })
+    setShowAdmitForm(false)
+  }
+
+  const handleSaveSettings = () => {
+    saveClinicSettingsInStore(settingsForm)
+    setSettingsSaved(true)
+    setTimeout(() => setSettingsSaved(false), 3000)
+  }
+
+  const handleAddDepartment = () => {
+    if (!newDept.trim()) return
+    addDepartmentInStore(newDept)
+    setNewDept('')
+  }
+
+  const filteredAuditLogs = useMemo(() => {
+    const q = auditFilter.trim().toLowerCase()
+    if (!q) return hms.auditLogs
+    return hms.auditLogs.filter(
+      (a) =>
+        a.action.toLowerCase().includes(q) ||
+        a.record.toLowerCase().includes(q) ||
+        a.actor.toLowerCase().includes(q),
+    )
+  }, [hms.auditLogs, auditFilter])
 
   const tabs = [
     { id: 'analytics', label: 'Analytics' },
@@ -269,9 +297,10 @@ export default function AdminPanel() {
 
   const sendBroadcast = () => {
     if (!broadcastMessage.trim()) return
-    setBroadcastSuccess(`Broadcast sent: "${broadcastMessage}" to all connected patients.`)
+    addBroadcastInStore(broadcastMessage, 'Hospital Admin')
+    setBroadcastSuccess(`Broadcast sent: "${broadcastMessage.trim()}" — now visible on the Patient Portal.`)
     setBroadcastMessage('')
-    setTimeout(() => setBroadcastSuccess(null), 3000)
+    setTimeout(() => setBroadcastSuccess(null), 4000)
   }
 
   return (
@@ -279,7 +308,7 @@ export default function AdminPanel() {
       role="admin"
       roleLabel="Admin"
       title="Hospital Admin"
-      subtitle="Analytics, settings, masters, staff roles and a read-only audit trail."
+      subtitle="Analytics, settings, masters, staff roles and live audit trail."
       tabs={tabs}
       activeTab={tab}
       onTabChange={setTab}
@@ -296,11 +325,69 @@ export default function AdminPanel() {
             <StatCard label="Discharged (7d)" value={inpatientCensus.dischargedThisWeek} />
           </div>
 
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setShowAdmitForm((v) => !v)}
+              className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition"
+            >
+              <PlusIcon size={14} /> {showAdmitForm ? 'Close Form' : 'Admit Patient'}
+            </button>
+          </div>
+
+          {showAdmitForm && (
+            <div className="bg-white border border-teal-200 rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-3 gap-3 shadow-sm">
+              <input
+                value={admitForm.name}
+                onChange={(e) => setAdmitForm({ ...admitForm, name: e.target.value })}
+                placeholder="Patient full name"
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none"
+              />
+              <input
+                type="number"
+                value={admitForm.age}
+                onChange={(e) => setAdmitForm({ ...admitForm, age: e.target.value })}
+                placeholder="Age"
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none"
+              />
+              <input
+                value={admitForm.bed}
+                onChange={(e) => setAdmitForm({ ...admitForm, bed: e.target.value })}
+                placeholder="Bed No. (e.g. GEN-04)"
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none"
+              />
+              <select
+                value={admitForm.dept}
+                onChange={(e) => setAdmitForm({ ...admitForm, dept: e.target.value })}
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none"
+              >
+                {hms.departments.map((d) => (
+                  <option key={d}>{d}</option>
+                ))}
+              </select>
+              <select
+                value={admitForm.doctor}
+                onChange={(e) => setAdmitForm({ ...admitForm, doctor: e.target.value })}
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none"
+              >
+                <option>Dr. O.P. Nag</option>
+                <option>Dr. Suman Nag</option>
+              </select>
+              <button
+                type="button"
+                onClick={handleAdmitPatient}
+                className="bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold rounded-xl px-4 py-2.5 transition"
+              >
+                Confirm Admission
+              </button>
+            </div>
+          )}
+
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="font-bold text-slate-900">In-Patient Admissions</h3>
-                <p className="text-xs text-slate-400">Showing {filteredAdmissions.length} of {ADMISSIONS.length} records</p>
+                <p className="text-xs text-slate-400">Showing {filteredAdmissions.length} of {hms.admissions.length} records</p>
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <div className="flex gap-1 bg-slate-100 p-1 rounded-xl">
@@ -342,8 +429,8 @@ export default function AdminPanel() {
                 <tbody className="divide-y divide-slate-100">
                   {filteredAdmissions.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-5 py-8 text-center text-sm text-slate-400">
-                        No admissions in this period.
+                      <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
+                        No in-patient admissions recorded yet. Click <strong>Admit Patient</strong> above to add one.
                       </td>
                     </tr>
                   ) : (
@@ -356,14 +443,18 @@ export default function AdminPanel() {
                         <td className="px-4 py-3.5 text-slate-600">{a.dept}</td>
                         <td className="px-4 py-3.5 text-slate-600">{a.doctor}</td>
                         <td className="px-4 py-3.5 font-mono text-xs text-slate-700">{a.bed}</td>
+                        <td className="px-4 py-3.5 text-slate-700">{a.admittedOn}</td>
                         <td className="px-4 py-3.5">
-                          <p className="text-slate-700">{new Date(a.admittedOn).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
-                          {a.daysInPatient != null && <p className="text-[11px] text-slate-400">{a.daysInPatient} days in patient</p>}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <span className={`text-xs font-bold px-3 py-1 rounded-full ${ADM_STATUS[a.status].cls}`}>
-                            {ADM_STATUS[a.status].label}
-                          </span>
+                          <select
+                            value={a.status}
+                            onChange={(e) => updateAdmissionStatusInStore(a.id, e.target.value as AdmStatus)}
+                            className={`text-xs font-bold px-3 py-1 rounded-full border-0 outline-none cursor-pointer ${ADM_STATUS[a.status].cls}`}
+                          >
+                            <option value="admitted">Admitted</option>
+                            <option value="stable">Stable</option>
+                            <option value="critical">Critical</option>
+                            <option value="discharged">Discharged</option>
+                          </select>
                         </td>
                       </tr>
                     ))
@@ -378,11 +469,17 @@ export default function AdminPanel() {
       {tab === 'settings' && (
         <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 max-w-2xl">
           <h3 className="font-bold text-slate-900">Clinic Information</h3>
+          {settingsSaved && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-700 font-medium">
+              Clinic settings saved successfully.
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-1">Hospital Name</label>
               <input
-                defaultValue="Jeevan Hospital"
+                value={settingsForm.hospitalName}
+                onChange={(e) => setSettingsForm({ ...settingsForm, hospitalName: e.target.value })}
                 className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm"
               />
             </div>
@@ -390,30 +487,44 @@ export default function AdminPanel() {
               <label className="block text-sm font-semibold text-slate-700 mb-1">Email (optional)</label>
               <input
                 type="email"
-                placeholder="Not yet published"
+                value={settingsForm.email}
+                onChange={(e) => setSettingsForm({ ...settingsForm, email: e.target.value })}
+                placeholder="hospital@domain.com"
                 className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm"
               />
             </div>
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-1">Phone 1</label>
               <input
-                defaultValue="7974495288"
+                value={settingsForm.phone1}
+                onChange={(e) => setSettingsForm({ ...settingsForm, phone1: e.target.value })}
                 className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm"
               />
             </div>
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-1">Phone 2</label>
               <input
-                defaultValue="9509643085"
+                value={settingsForm.phone2}
+                onChange={(e) => setSettingsForm({ ...settingsForm, phone2: e.target.value })}
                 className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm"
               />
             </div>
           </div>
           <div className="flex items-center justify-between pt-2 border-t border-slate-100">
             <label className="text-sm text-slate-600">
-              <input type="checkbox" defaultChecked className="mr-2" /> 24×7 Emergency flag
+              <input
+                type="checkbox"
+                checked={settingsForm.emergency24x7}
+                onChange={(e) => setSettingsForm({ ...settingsForm, emergency24x7: e.target.checked })}
+                className="mr-2"
+              />{' '}
+              24×7 Emergency flag
             </label>
-            <button className="bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold px-5 py-2.5 rounded-lg">
+            <button
+              type="button"
+              onClick={handleSaveSettings}
+              className="bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold px-5 py-2.5 rounded-lg"
+            >
               Save Settings
             </button>
           </div>
@@ -427,7 +538,7 @@ export default function AdminPanel() {
               <MegaphoneIcon size={18} className="text-teal-600" />
               Broadcast to Patients
             </h3>
-            <p className="text-xs text-slate-500 mb-4">Send announcements to all patients in the OPD queue.</p>
+            <p className="text-xs text-slate-500 mb-4">Send announcements to the Patient Portal notice banner.</p>
 
             {broadcastSuccess && (
               <div className="mb-4 bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center gap-3">
@@ -439,7 +550,7 @@ export default function AdminPanel() {
             <textarea
               value={broadcastMessage}
               onChange={(e) => setBroadcastMessage(e.target.value)}
-              placeholder="Enter broadcast message (e.g., Emergency shutdown notice, doctor change announcements, etc.)..."
+              placeholder="Enter broadcast message (e.g., OPD timing update, specialist camp notice)..."
               rows={4}
               className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none resize-none"
             />
@@ -454,12 +565,18 @@ export default function AdminPanel() {
 
           <div className="bg-white border border-slate-200 rounded-2xl p-5">
             <h4 className="font-bold text-slate-900 mb-3 text-sm">Recent Broadcasts</h4>
-            <div className="space-y-3 text-sm">
-              <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl">
-                <p className="font-bold text-slate-900">Dr. Suman Nag - Cardiology</p>
-                <p className="text-xs text-slate-500 mt-1">Oxygen concentrators available for pickup from O2 supply room</p>
+            {hms.broadcasts.length === 0 ? (
+              <p className="text-xs text-slate-400">No broadcasts sent yet.</p>
+            ) : (
+              <div className="space-y-3 text-sm">
+                {hms.broadcasts.map((bc) => (
+                  <div key={bc.id} className="p-4 bg-slate-50 border border-slate-200 rounded-xl">
+                    <p className="font-bold text-slate-900 text-xs">{bc.sender} · {bc.sentAt}</p>
+                    <p className="text-sm text-slate-700 mt-1">{bc.message}</p>
+                  </div>
+                ))}
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}
@@ -508,9 +625,7 @@ export default function AdminPanel() {
                     }}
                   />
                 </label>
-                {galleryFile && (
-                  <span className="text-xs text-slate-600">{galleryFile.name}</span>
-                )}
+                {galleryFile && <span className="text-xs text-slate-600">{galleryFile.name}</span>}
               </div>
 
               {galleryFile && (
@@ -542,14 +657,26 @@ export default function AdminPanel() {
       {tab === 'masters' && (
         <div className="space-y-4">
           <div className="bg-white border border-slate-200 rounded-2xl p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-slate-900">Departments ({departments.length})</h3>
-              <button className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-lg">
-                + Add Department
-              </button>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <h3 className="font-bold text-slate-900">Departments ({hms.departments.length})</h3>
+              <div className="flex gap-2">
+                <input
+                  value={newDept}
+                  onChange={(e) => setNewDept(e.target.value)}
+                  placeholder="New department name…"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddDepartment}
+                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-lg shrink-0"
+                >
+                  + Add Department
+                </button>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              {departments.map((d) => (
+              {hms.departments.map((d) => (
                 <span key={d} className="text-sm bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-full text-slate-700">
                   {d}
                 </span>
@@ -561,8 +688,8 @@ export default function AdminPanel() {
             <div className="bg-white border border-slate-200 rounded-2xl p-5">
               <h3 className="font-bold text-slate-900 mb-3">Doctors</h3>
               <div className="space-y-2 text-sm">
-                <p className="text-slate-700">Dr. O.P. Nag · Internal Medicine · ₹300</p>
-                <p className="text-slate-700">Dr. Suman Nag · Cardiology · ₹500</p>
+                <p className="text-slate-700">Dr. O.P. Nag · General Medicine · ₹300</p>
+                <p className="text-slate-700">Dr. Suman Nag · Gynaecology · ₹500</p>
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-2xl p-5">
@@ -581,7 +708,6 @@ export default function AdminPanel() {
       {tab === 'staff' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Add form */}
             <div className="bg-white border border-slate-200 rounded-2xl p-5 lg:col-span-1">
               <div className="flex items-center gap-2 mb-4">
                 <PlusIcon size={16} className="text-teal-600" />
@@ -603,22 +729,15 @@ export default function AdminPanel() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Full Name</label>
-                  <input value={regName} onChange={(e) => setRegName(e.target.value)} placeholder={
-                    regRole === 'bed' ? 'e.g. GEN-05' :
-                    regRole === 'doctor' ? 'e.g. Dr. Anjali Rao' :
-                    regRole === 'nurse' ? 'e.g. Priya Verma' :
-                    regRole === 'receptionist' ? 'e.g. Anjali Rao' :
-                    regRole === 'pharmacist' ? 'e.g. Vijay Patel' :
-                    regRole === 'wardboy' ? 'e.g. Mohan Das' :
-                    regRole === 'worker' ? 'e.g. Sita Rai' :
-                    'e.g. Patient Name'
-                  } className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                  <input value={regName} onChange={(e) => setRegName(e.target.value)} placeholder="Enter full name or bed ID" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">
-                    {regRole === 'doctor' ? 'Department' : regRole === 'nurse' ? 'Ward / Post' : regRole === 'bed' ? 'Ward' : regRole === 'patient' ? 'Patient ID / MR No.' : regRole === 'receptionist' ? 'Desk / Post' : regRole === 'pharmacist' ? 'Pharmacy Section' : regRole === 'wardboy' ? 'Ward' : regRole === 'worker' ? 'Area (e.g. Housekeeping)' : 'Notes'}
-                  </label>
-                  <input value={regMeta} onChange={(e) => setRegMeta(e.target.value)} placeholder="e.g. Cardiology" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Department / Ward / Notes</label>
+                  <input value={regMeta} onChange={(e) => setRegMeta(e.target.value)} placeholder="e.g. Gynaecology or Ward A" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Password (Staff Login)</label>
+                  <input value={regPassword} onChange={(e) => setRegPassword(e.target.value)} placeholder="Set login password" className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Photo (optional)</label>
@@ -640,25 +759,14 @@ export default function AdminPanel() {
                   </div>
                 </div>
                 <button onClick={addRegistryEntry} className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 transition">
-                  <PlusIcon size={14} /> Add {
-                    regRole === 'doctor' ? 'Doctor' :
-                    regRole === 'nurse' ? 'Nurse' :
-                    regRole === 'receptionist' ? 'Receptionist' :
-                    regRole === 'pharmacist' ? 'Pharmacist' :
-                    regRole === 'wardboy' ? 'Wardboy' :
-                    regRole === 'worker' ? 'Worker' :
-                    regRole === 'bed' ? 'Bed' :
-                    regRole === 'patient' ? 'Patient' :
-                    regRole.charAt(0).toUpperCase() + regRole.slice(1)
-                  }
+                  <PlusIcon size={14} /> Add Entry
                 </button>
                 <p className="text-[11px] text-slate-400">
-                  A unique ID ({makeUniqueId(regRole, registry)}) is assigned automatically. It stays unverified until you mark it verified below — only verified IDs can sign in.
+                  Assigned ID: <span className="font-mono">{makeUniqueId(regRole, registry)}</span>. Mark verified below to enable login.
                 </p>
               </div>
             </div>
 
-            {/* Registry table */}
             <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl overflow-hidden">
               <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
@@ -704,20 +812,35 @@ export default function AdminPanel() {
                           <span className="font-mono font-bold text-slate-700">{e.id}</span> · {e.role}
                         </p>
                       </div>
-                      <button
-                        onClick={() => toggleVerified(e.id)}
-                        className={`text-xs font-bold px-3 py-1.5 rounded-full transition flex items-center gap-1 ${
-                          e.verified
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                            : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
-                        }`}
-                      >
-                        {e.verified ? <CheckCircleIcon size={12} /> : <ShieldCheckIcon size={12} />}
-                        {e.verified ? 'Verified' : 'Unverified'}
-                      </button>
-                      <button onClick={() => removeRegistryEntry(e.id)} className="p-2 text-slate-300 hover:text-red-500 rounded-lg transition">
-                        <TrashIcon size={16} />
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                        {e.role === 'pharmacist' && (
+                          <button
+                            onClick={() => toggleStockManager(e.id)}
+                            title="Grant or revoke permission to add and restock pharmacy inventory"
+                            className={`text-xs font-bold px-3 py-1.5 rounded-full transition flex items-center gap-1 ${
+                              e.canManageStock
+                                ? 'bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100'
+                                : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
+                            }`}
+                          >
+                            {e.canManageStock ? 'Stock Manager: On' : 'Allow Stock'}
+                          </button>
+                        )}
+                        <button
+                          onClick={() => toggleVerified(e.id)}
+                          className={`text-xs font-bold px-3 py-1.5 rounded-full transition flex items-center gap-1 ${
+                            e.verified
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                              : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
+                          }`}
+                        >
+                          {e.verified ? <CheckCircleIcon size={12} /> : <ShieldCheckIcon size={12} />}
+                          {e.verified ? 'Verified' : 'Unverified'}
+                        </button>
+                        <button onClick={() => removeRegistryEntry(e.id)} className="p-2 text-slate-300 hover:text-red-500 rounded-lg transition">
+                          <TrashIcon size={16} />
+                        </button>
+                      </div>
                     </div>
                   ))
                 )}
@@ -725,44 +848,97 @@ export default function AdminPanel() {
             </div>
           </div>
 
-          {registryMsg && <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5">{registryMsg}</p>}
-
-          <div className="bg-teal-50 border border-teal-200 rounded-2xl p-4 flex items-start gap-3">
-            <ShieldCheckIcon size={20} className="text-teal-600 shrink-0 mt-0.5" />
-            <p className="text-xs text-teal-900 leading-relaxed">
-              <strong>How sign-in works:</strong> Doctors and nurses sign in from the login page by entering their <em>Staff ID</em> (e.g. DOC-001). Only <strong>verified</strong> entries are accepted. Mark an entry unverified to block its sign-in.
-            </p>
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-slate-900 text-sm">Pharmacy Stock Entry Log</h3>
+                <p className="text-xs text-slate-500">Tracks every medicine addition and restock made by authorized pharmacists.</p>
+              </div>
+              <span className="text-xs font-bold text-slate-500">{hms.stockEntries.length} entries</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-100 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <tr>
+                    <th className="px-4 py-3">Entry Date & Time</th>
+                    <th className="px-4 py-3">Medicine</th>
+                    <th className="px-4 py-3">Batch</th>
+                    <th className="px-4 py-3">Qty Added</th>
+                    <th className="px-4 py-3">Price / Unit</th>
+                    <th className="px-4 py-3">Type</th>
+                    <th className="px-4 py-3">Entered By</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {hms.stockEntries.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                        No stock entries recorded yet. Enable a pharmacist as Stock Manager above so they can add or restock medicines.
+                      </td>
+                    </tr>
+                  ) : (
+                    hms.stockEntries.map((entry) => (
+                      <tr key={entry.id} className="hover:bg-slate-50">
+                        <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
+                          <span className="font-semibold text-slate-900">{entry.entryDate}</span> · {entry.entryTime}
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">{entry.medicine}</td>
+                        <td className="px-4 py-3 font-mono text-slate-500">{entry.batch || '—'}</td>
+                        <td className="px-4 py-3 font-bold text-emerald-700">+{entry.quantityAdded}</td>
+                        <td className="px-4 py-3 text-slate-700">₹{entry.pricePerUnit}</td>
+                        <td className="px-4 py-3">
+                          <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase border ${
+                            entry.type === 'new'
+                              ? 'bg-blue-50 text-blue-700 border-blue-200'
+                              : 'bg-teal-50 text-teal-700 border-teal-200'
+                          }`}>
+                            {entry.type === 'new' ? 'New Stock' : 'Restock'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">
+                          <span className="font-semibold">{entry.enteredByName}</span>{' '}
+                          <span className="font-mono text-slate-400">({entry.enteredByStaffId})</span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
+
+          {registryMsg && <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5">{registryMsg}</p>}
         </div>
       )}
 
       {tab === 'audit' && (
         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h3 className="font-bold text-slate-900">Audit Log (read-only)</h3>
-            <div className="flex gap-2">
-              <input
-                placeholder="Filter action…"
-                className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
-              />
-              <select className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white">
-                <option>Last 7 days</option>
-                <option>Last 30 days</option>
-                <option>Today</option>
-              </select>
-            </div>
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+            <h3 className="font-bold text-slate-900">Audit Log (live)</h3>
+            <input
+              value={auditFilter}
+              onChange={(e) => setAuditFilter(e.target.value)}
+              placeholder="Filter action, actor, or record…"
+              className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs outline-none"
+            />
           </div>
           <div className="divide-y divide-slate-100">
-            {(hms.auditLogs.length > 0 ? hms.auditLogs : auditSample).map((a) => (
-              <div key={a.record + a.ts} className="px-5 py-3 flex items-center justify-between text-sm">
-                <div className="flex items-center gap-3">
-                  <span className="text-xs text-slate-400 w-32 shrink-0">{a.ts}</span>
-                  <span className="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded">{a.action}</span>
-                  <span className="text-slate-600">{a.record}</span>
-                </div>
-                <span className="text-xs text-slate-400">{a.actor}</span>
+            {filteredAuditLogs.length === 0 ? (
+              <div className="px-5 py-10 text-center text-sm text-slate-400">
+                No audit events yet. Actions across Patient, Reception, Doctor, Lab, Pharmacy, and Admin will log here automatically.
               </div>
-            ))}
+            ) : (
+              filteredAuditLogs.map((a, idx) => (
+                <div key={`${a.record}-${a.ts}-${idx}`} className="px-5 py-3 flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="text-xs text-slate-400 w-32 shrink-0">{a.ts}</span>
+                    <span className="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded shrink-0">{a.action}</span>
+                    <span className="text-slate-600 truncate">{a.record}</span>
+                  </div>
+                  <span className="text-xs text-slate-400 shrink-0 ml-2">{a.actor}</span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}

@@ -2,7 +2,28 @@
 
 import { useEffect, useState } from 'react'
 
-export type QueueStatus = 'waiting' | 'checked_in' | 'with_doctor' | 'completed' | 'no_show'
+export type QueueStatus = 'waiting' | 'checked_in' | 'with_doctor' | 'completed' | 'no_show' | 'cancelled'
+
+export interface PatientAccount {
+  id: string
+  username: string
+  fullName: string
+  mobile: string
+  dob: string
+  age: number
+  gender: string
+  address: string
+  email?: string
+  createdAt: string
+}
+
+export interface ActiveSession {
+  role: 'patient' | 'doctor' | 'nurse' | 'receptionist' | 'pharmacist' | 'admin'
+  id: string
+  name: string
+  mobile?: string
+  meta?: string
+}
 
 export interface PatientVitals {
   bp: string
@@ -46,10 +67,11 @@ export interface HmsCallback {
 export interface HmsInvoice {
   id: string
   patient: string
+  patientPhone?: string
   token: number
   items: string
   amount: number
-  status: 'paid' | 'pending'
+  status: 'paid' | 'pending' | 'cancelled'
   method: string
   date: string
 }
@@ -94,6 +116,7 @@ export interface HmsLabReport {
   id: string
   orderId: string
   patientName: string
+  patientPhone?: string
   serviceName: string
   category: string
   verifiedBy: string
@@ -113,6 +136,60 @@ export interface HmsStockRow {
   status: 'in_stock' | 'low_stock' | 'critical'
 }
 
+export interface HmsStockEntry {
+  id: string
+  stockId: string
+  medicine: string
+  batch: string
+  expiry: string
+  quantityAdded: number
+  pricePerUnit: number
+  entryDate: string
+  entryTime: string
+  enteredByStaffId: string
+  enteredByName: string
+  type: 'new' | 'restock'
+}
+
+export interface HmsAdmission {
+  id: string
+  name: string
+  age: number
+  gender: string
+  dept: string
+  doctor: string
+  bed: string
+  admittedOn: string
+  status: 'admitted' | 'critical' | 'stable' | 'discharged'
+}
+
+export interface HmsFeedback {
+  id: string
+  appointmentId: string
+  patientName: string
+  patientPhone: string
+  doctor: string
+  rating: number
+  facilityRating: number
+  comment: string
+  date: string
+}
+
+export interface HmsBroadcast {
+  id: string
+  sender: string
+  message: string
+  sentAt: string
+}
+
+export interface HmsClinicSettings {
+  hospitalName: string
+  email: string
+  phone1: string
+  phone2: string
+  emergency24x7: boolean
+}
+
 export interface HmsAuditLog {
   ts: string
   actor: string
@@ -121,6 +198,7 @@ export interface HmsAuditLog {
 }
 
 export interface HmsState {
+  patients: PatientAccount[]
   appointments: HmsAppointment[]
   callbacks: HmsCallback[]
   invoices: HmsInvoice[]
@@ -128,11 +206,19 @@ export interface HmsState {
   labOrders: HmsLabOrder[]
   labReports: HmsLabReport[]
   pharmacyStock: HmsStockRow[]
+  stockEntries: HmsStockEntry[]
+  admissions: HmsAdmission[]
+  feedbacks: HmsFeedback[]
+  broadcasts: HmsBroadcast[]
+  departments: string[]
+  clinicSettings: HmsClinicSettings
   auditLogs: HmsAuditLog[]
 }
 
-const STORAGE_KEY = 'jeevan_hms_ecosystem_v1'
+const STORAGE_KEY = 'jeevan_hms_ecosystem_v2'
+const SESSION_KEY = 'jeevan_hms_active_session_v2'
 const EVENT_NAME = 'jeevan-hms-state-updated'
+const SESSION_EVENT_NAME = 'jeevan-hms-session-updated'
 
 function nowTimeStr(): string {
   return new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
@@ -147,246 +233,57 @@ function nowAuditTs(): string {
   return `${d.toISOString().slice(0, 10)} ${d.toTimeString().slice(0, 5)}`
 }
 
+export function calcAgeFromDob(dob: string): number {
+  if (!dob) return 0
+  const birth = new Date(dob)
+  if (Number.isNaN(birth.getTime())) return 0
+  const today = new Date()
+  let age = today.getFullYear() - birth.getFullYear()
+  const m = today.getMonth() - birth.getMonth()
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--
+  return Math.max(0, age)
+}
+
+export const DEFAULT_DEPARTMENTS: string[] = [
+  'Asthma',
+  'Hypertension',
+  'Diabetes',
+  'Cardiology',
+  'Nephrology',
+  'Epilepsy',
+  'Stroke',
+  'Dermatology',
+  'Orthopedics',
+  'Gastroenterology',
+  'Migraine',
+  'Urinary Care',
+  'Obstetrics & Gynaecology',
+]
+
+export const DEFAULT_CLINIC_SETTINGS: HmsClinicSettings = {
+  hospitalName: 'Jeevan Hospital',
+  email: '',
+  phone1: '7974503182',
+  phone2: '9509643085',
+  emergency24x7: true,
+}
+
 export const INITIAL_HMS_STATE: HmsState = {
-  appointments: [
-    {
-      id: 'APT-003',
-      token: 3,
-      name: 'Anil Sharma',
-      age: 42,
-      gender: 'Male',
-      phone: '9876543218',
-      dept: 'Cardiology',
-      doctor: 'Dr. Suman Nag',
-      date: '2026-12-31',
-      time: '09:15 AM',
-      fee: 500,
-      status: 'with_doctor',
-      payment: 'paid',
-      paymentMethod: 'online',
-      reason: 'Known case of Mild Hypertension (2 yrs). Chest tightness on exertion since 3 days.',
-      vitals: { bp: '135/88', pulse: '78', spo2: '97', temp: '98.4', triage: 'amber', notes: 'Mild chest tightness on exertion', time: '09:15' },
-    },
-    {
-      id: 'APT-005',
-      token: 5,
-      name: 'Ramesh Verma',
-      age: 55,
-      gender: 'Male',
-      phone: '9424287612',
-      dept: 'Diabetes',
-      doctor: 'Dr. O.P. Nag',
-      date: '2026-12-31',
-      time: '09:32 AM',
-      fee: 300,
-      status: 'checked_in',
-      payment: 'paid',
-      paymentMethod: 'cash',
-      reason: 'Type 2 Diabetes mellitus (6 yrs). Routine follow-up & HbA1c check.',
-      vitals: { bp: '124/80', pulse: '72', spo2: '98', temp: '98.6', triage: 'green', notes: 'Routine follow-up', time: '09:32' },
-    },
-    {
-      id: 'APT-007',
-      token: 7,
-      name: 'Kavita Singh',
-      age: 34,
-      gender: 'Female',
-      phone: '9724450451',
-      dept: 'Cardiology',
-      doctor: 'Dr. Suman Nag',
-      date: '2026-12-31',
-      time: '09:40 AM',
-      fee: 500,
-      status: 'checked_in',
-      payment: 'paid',
-      paymentMethod: 'online',
-      reason: 'Palpitations during evening hours. No prior cardiac history.',
-      vitals: { bp: '118/76', pulse: '82', spo2: '99', temp: '98.8', triage: 'green', notes: 'Mild evening palpitations', time: '09:40' },
-    },
-    {
-      id: 'APT-009',
-      token: 9,
-      name: 'Mohan Gupta',
-      age: 61,
-      gender: 'Male',
-      phone: '9022443321',
-      dept: 'Asthma',
-      doctor: 'Dr. O.P. Nag',
-      date: '2026-12-31',
-      time: '09:48 AM',
-      fee: 300,
-      status: 'waiting',
-      payment: 'pending',
-      reason: 'Chronic Bronchial Asthma. Wheezing & nocturnal cough.',
-      vitals: { bp: '130/84', pulse: '88', spo2: '95', temp: '99.1', triage: 'amber', notes: 'Nocturnal cough', time: '09:48' },
-    },
-    {
-      id: 'APT-011',
-      token: 11,
-      name: 'Sunita Bai',
-      age: 48,
-      gender: 'Female',
-      phone: '9912345519',
-      dept: 'Orthopedics',
-      doctor: 'Dr. O.P. Nag',
-      date: '2026-12-31',
-      time: '09:55 AM',
-      fee: 300,
-      status: 'waiting',
-      payment: 'pending',
-      reason: 'Knee joint pain for 2 weeks.',
-    },
-    {
-      id: 'APT-015',
-      token: 15,
-      name: 'Lakshmi Devi',
-      age: 67,
-      gender: 'Female',
-      phone: '9112345938',
-      dept: 'Diabetes',
-      doctor: 'Dr. O.P. Nag',
-      date: '2026-12-31',
-      time: '08:50 AM',
-      fee: 300,
-      status: 'completed',
-      payment: 'paid',
-      paymentMethod: 'cash',
-      reason: 'Blood sugar review & medication refill.',
-    },
-  ],
-  callbacks: [
-    { id: 'cb1', name: 'Premlata Markam', phone: '9826100044', reason: 'Sonography appointment enquiry', dept: 'Radiology', status: 'pending', time: '09:12 AM' },
-    { id: 'cb2', name: 'Dinesh Baghel', phone: '9753200081', reason: 'Pathology report collection', dept: 'Laboratory', status: 'pending', time: '08:47 AM' },
-    { id: 'cb3', name: 'Shanti Netam', phone: '9165100009', reason: 'Follow-up booking with Dr. O.P. Nag', dept: 'Diabetes', status: 'contacted', time: 'Yesterday' },
-  ],
-  invoices: [
-    { id: 'INV-2026-041', patient: 'Anil Sharma', token: 3, items: 'OPD Consult · ECG', amount: 800, status: 'paid', method: 'UPI', date: '2026-12-31' },
-    { id: 'INV-2026-042', patient: 'Lakshmi Devi', token: 15, items: 'OPD Consult · HbA1c', amount: 550, status: 'paid', method: 'Cash', date: '2026-12-31' },
-    { id: 'INV-2026-043', patient: 'Ramesh Verma', token: 5, items: 'OPD Consult', amount: 300, status: 'paid', method: 'Cash', date: '2026-12-31' },
-    { id: 'INV-2026-044', patient: 'Mohan Gupta', token: 9, items: 'OPD Consult', amount: 300, status: 'pending', method: '—', date: '2026-12-31' },
-    { id: 'INV-2026-045', patient: 'Sunita Bai', token: 11, items: 'OPD Consult', amount: 300, status: 'pending', method: '—', date: '2026-12-31' },
-  ],
-  prescriptions: [
-    {
-      id: 'RX-2026-041',
-      patient: 'Anil Sharma',
-      patientPhone: '9876543218',
-      doctor: 'Dr. Suman Nag',
-      status: 'pending',
-      issuedTime: '09:25 AM',
-      date: '2026-12-31',
-      notes: 'Keep blood pressure under 130/80. Low-salt diet & 20 min daily walk.',
-      items: [
-        { name: 'Tab. Telmisartan 40mg', dosage: '40mg', frequency: 'OD (Morning)', days: 30, pricePerUnit: 12, quantity: 30 },
-        { name: 'Tab. Atorvastatin 10mg', dosage: '10mg', frequency: 'HS (Night)', days: 30, pricePerUnit: 28, quantity: 30 },
-        { name: 'Tab. Aspirin 75mg', dosage: '75mg', frequency: 'OD (Afternoon)', days: 30, pricePerUnit: 2, quantity: 30 },
-      ],
-    },
-    {
-      id: 'RX-2026-042',
-      patient: 'Ramesh Verma',
-      patientPhone: '9424287612',
-      doctor: 'Dr. O.P. Nag',
-      status: 'pending',
-      issuedTime: '10:02 AM',
-      date: '2026-12-31',
-      notes: 'Monitor fasting blood sugar twice a week.',
-      items: [
-        { name: 'Tab. Metformin 500mg', dosage: '500mg', frequency: 'BID (Before meals)', days: 30, pricePerUnit: 3, quantity: 60 },
-        { name: 'Insulin Glargine 100u/ml (Vial)', dosage: '10u SC', frequency: 'Once daily (Before bed)', days: 30, pricePerUnit: 450, quantity: 1 },
-      ],
-    },
-    {
-      id: 'RX-2026-038',
-      patient: 'Mohan Gupta',
-      patientPhone: '9022443321',
-      doctor: 'Dr. O.P. Nag',
-      status: 'dispensed',
-      issuedTime: '08:40 AM',
-      date: '2026-12-31',
-      notes: 'Avoid cold air exposure and dust.',
-      items: [
-        { name: 'Tab. Amlodipine 5mg', dosage: '5mg', frequency: 'OD', days: 30, pricePerUnit: 4, quantity: 30 },
-      ],
-    },
-  ],
-  labOrders: [
-    {
-      id: 'LAB-2026-081',
-      patientName: 'Anil Sharma',
-      patientPhone: '9876543218',
-      doctorName: 'Dr. Suman Nag',
-      serviceName: '12-Lead Electrocardiogram (ECG)',
-      category: 'Cardiology',
-      requiresFormF: false,
-      formFVerified: false,
-      status: 'report_ready',
-      orderTime: '09:20 AM',
-    },
-    {
-      id: 'LAB-2026-082',
-      patientName: 'Premlata Markam',
-      patientPhone: '9826100044',
-      doctorName: 'Dr. Suman Nag',
-      serviceName: 'Obstetric Ultrasound (Pelvis / Abdomen)',
-      category: 'Radiology',
-      requiresFormF: true,
-      formFVerified: false,
-      status: 'pending',
-      orderTime: '09:45 AM',
-    },
-    {
-      id: 'LAB-2026-083',
-      patientName: 'Ramesh Verma',
-      patientPhone: '9424287612',
-      doctorName: 'Dr. O.P. Nag',
-      serviceName: 'Glycated Hemoglobin (HbA1c)',
-      category: 'Pathology',
-      requiresFormF: false,
-      formFVerified: false,
-      status: 'processing',
-      orderTime: '10:05 AM',
-    },
-  ],
-  labReports: [
-    {
-      id: 'REP-901',
-      orderId: 'LAB-2026-078',
-      patientName: 'Anil Sharma',
-      serviceName: 'Chest X-Ray PA View',
-      category: 'Radiology',
-      verifiedBy: 'Dr. R.K. Patel (Radiologist)',
-      publishDate: '2026-12-30 08:45 AM',
-      findings: 'Lung fields clear. Normal cardiothoracic ratio.',
-      downloadUrl: '#',
-    },
-    {
-      id: 'REP-902',
-      orderId: 'LAB-2026-079',
-      patientName: 'Lakshmi Devi',
-      serviceName: 'Lipid Profile Complete',
-      category: 'Pathology',
-      verifiedBy: 'Dr. A. Minj (Pathologist)',
-      publishDate: '2026-12-30 09:10 AM',
-      findings: 'Total Cholesterol 192 mg/dL, HDL 48 mg/dL, LDL 112 mg/dL.',
-      downloadUrl: '#',
-    },
-  ],
-  pharmacyStock: [
-    { id: 's1', medicine: 'Tab. Telmisartan 40mg', batch: 'TL-40-0924', expiry: '2027-09-15', stock: 240, reorderPoint: 50, pricePerUnit: 12, status: 'in_stock' },
-    { id: 's2', medicine: 'Tab. Atorvastatin 10mg', batch: 'AT-10-0824', expiry: '2027-08-22', stock: 120, reorderPoint: 40, pricePerUnit: 28, status: 'in_stock' },
-    { id: 's3', medicine: 'Tab. Metformin 500mg', batch: 'MF-500-1223', expiry: '2027-12-01', stock: 38, reorderPoint: 100, pricePerUnit: 3, status: 'critical' },
-    { id: 's4', medicine: 'Insulin Glargine 100u/ml', batch: 'IG-100-1124', expiry: '2026-08-10', stock: 18, reorderPoint: 15, pricePerUnit: 450, status: 'low_stock' },
-    { id: 's5', medicine: 'Salbutamol Inhaler 200mcg', batch: 'SB-200-0624', expiry: '2026-11-30', stock: 12, reorderPoint: 10, pricePerUnit: 280, status: 'low_stock' },
-    { id: 's6', medicine: 'Tab. Aspirin 75mg', batch: 'AS-75-1024', expiry: '2028-02-05', stock: 450, reorderPoint: 100, pricePerUnit: 2, status: 'in_stock' },
-    { id: 's7', medicine: 'Tab. Prednisolone 10mg', batch: 'PD-10-0525', expiry: '2027-03-18', stock: 28, reorderPoint: 30, pricePerUnit: 2, status: 'low_stock' },
-  ],
-  auditLogs: [
-    { ts: '2026-12-31 09:42', actor: 'lab-admin', action: 'verify_form_f', record: 'DO-1042' },
-    { ts: '2026-12-31 09:30', actor: 'reception', action: 'create_invoice', record: 'INV-2026-041' },
-    { ts: '2026-12-31 09:25', actor: 'doctor', action: 'prescription_issue', record: 'RX-2026-041' },
-    { ts: '2026-12-30 17:12', actor: 'admin', action: 'update_clinic_settings', record: 'settings' },
-  ],
+  patients: [],
+  appointments: [],
+  callbacks: [],
+  invoices: [],
+  prescriptions: [],
+  labOrders: [],
+  labReports: [],
+  pharmacyStock: [],
+  stockEntries: [],
+  admissions: [],
+  feedbacks: [],
+  broadcasts: [],
+  departments: DEFAULT_DEPARTMENTS,
+  clinicSettings: DEFAULT_CLINIC_SETTINGS,
+  auditLogs: [],
 }
 
 export function loadHmsState(): HmsState {
@@ -396,14 +293,21 @@ export function loadHmsState(): HmsState {
     if (!raw) return INITIAL_HMS_STATE
     const parsed = JSON.parse(raw) as Partial<HmsState>
     return {
-      appointments: parsed.appointments ?? INITIAL_HMS_STATE.appointments,
-      callbacks: parsed.callbacks ?? INITIAL_HMS_STATE.callbacks,
-      invoices: parsed.invoices ?? INITIAL_HMS_STATE.invoices,
-      prescriptions: parsed.prescriptions ?? INITIAL_HMS_STATE.prescriptions,
-      labOrders: parsed.labOrders ?? INITIAL_HMS_STATE.labOrders,
-      labReports: parsed.labReports ?? INITIAL_HMS_STATE.labReports,
-      pharmacyStock: parsed.pharmacyStock ?? INITIAL_HMS_STATE.pharmacyStock,
-      auditLogs: parsed.auditLogs ?? INITIAL_HMS_STATE.auditLogs,
+      patients: parsed.patients ?? [],
+      appointments: parsed.appointments ?? [],
+      callbacks: parsed.callbacks ?? [],
+      invoices: parsed.invoices ?? [],
+      prescriptions: parsed.prescriptions ?? [],
+      labOrders: parsed.labOrders ?? [],
+      labReports: parsed.labReports ?? [],
+      pharmacyStock: parsed.pharmacyStock ?? [],
+      stockEntries: parsed.stockEntries ?? [],
+      admissions: parsed.admissions ?? [],
+      feedbacks: parsed.feedbacks ?? [],
+      broadcasts: parsed.broadcasts ?? [],
+      departments: parsed.departments && parsed.departments.length > 0 ? parsed.departments : DEFAULT_DEPARTMENTS,
+      clinicSettings: parsed.clinicSettings ?? DEFAULT_CLINIC_SETTINGS,
+      auditLogs: parsed.auditLogs ?? [],
     }
   } catch {
     return INITIAL_HMS_STATE
@@ -440,6 +344,125 @@ export function useHmsState(): HmsState {
   return state
 }
 
+/* ---------- SESSION MANAGEMENT ---------- */
+
+export function loadActiveSession(): ActiveSession | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(SESSION_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as ActiveSession
+  } catch {
+    return null
+  }
+}
+
+export function setActiveSession(session: ActiveSession): void {
+  if (typeof window === 'undefined') return
+  window.localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+  window.dispatchEvent(new CustomEvent(SESSION_EVENT_NAME))
+}
+
+export function clearActiveSession(): void {
+  if (typeof window === 'undefined') return
+  window.localStorage.removeItem(SESSION_KEY)
+  window.dispatchEvent(new CustomEvent(SESSION_EVENT_NAME))
+}
+
+export function useActiveSession(): { session: ActiveSession | null; ready: boolean } {
+  const [session, setSession] = useState<ActiveSession | null>(null)
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    const sync = () => {
+      setSession(loadActiveSession())
+      setReady(true)
+    }
+    sync()
+    window.addEventListener(SESSION_EVENT_NAME, sync)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener(SESSION_EVENT_NAME, sync)
+      window.removeEventListener('storage', sync)
+    }
+  }, [])
+
+  return { session, ready }
+}
+
+/* ---------- PATIENT ACCOUNTS ---------- */
+
+export function registerPatientAccount(input: {
+  fullName: string
+  mobile: string
+  dob: string
+  gender: string
+  address: string
+}): { account: PatientAccount; error?: string } {
+  const cleanMobile = input.mobile.replace(/\D/g, '')
+  const existing = loadHmsState().patients.find((p) => p.mobile === cleanMobile)
+  if (existing) {
+    setActiveSession({
+      role: 'patient',
+      id: existing.id,
+      name: existing.fullName,
+      mobile: existing.mobile,
+      meta: `${existing.gender.charAt(0)}-${existing.age}`,
+    })
+    return { account: existing }
+  }
+
+  const username = `${input.fullName.trim().replace(/\s+/g, '').toLowerCase()}-${cleanMobile.slice(-5)}`
+  let created!: PatientAccount
+  mutateHmsState((prev) => {
+    const age = calcAgeFromDob(input.dob)
+    created = {
+      id: `PAT-${String(prev.patients.length + 1).padStart(3, '0')}`,
+      username,
+      fullName: input.fullName.trim(),
+      mobile: cleanMobile,
+      dob: input.dob,
+      age,
+      gender: input.gender,
+      address: input.address.trim(),
+      createdAt: nowDateStr(),
+    }
+    return {
+      ...prev,
+      patients: [created, ...prev.patients],
+      auditLogs: [
+        { ts: nowAuditTs(), actor: 'patient', action: 'register_account', record: `${created.id} · ${created.fullName}` },
+        ...prev.auditLogs,
+      ],
+    }
+  })
+
+  setActiveSession({
+    role: 'patient',
+    id: created.id,
+    name: created.fullName,
+    mobile: created.mobile,
+    meta: `${created.gender.charAt(0)}-${created.age}`,
+  })
+  return { account: created }
+}
+
+export function signInPatientByMobile(mobile: string): PatientAccount | null {
+  const cleanMobile = mobile.replace(/\D/g, '')
+  if (cleanMobile.length !== 10) return null
+  const state = loadHmsState()
+  const found = state.patients.find((p) => p.mobile === cleanMobile)
+  if (!found) return null
+  setActiveSession({
+    role: 'patient',
+    id: found.id,
+    name: found.fullName,
+    mobile: found.mobile,
+    meta: `${found.gender.charAt(0)}-${found.age}`,
+  })
+  return found
+}
+
 /* ---------- ECOSYSTEM WORKFLOW ACTIONS ---------- */
 
 export function addAppointmentToStore(input: {
@@ -450,6 +473,7 @@ export function addAppointmentToStore(input: {
   dept: string
   doctor: string
   date?: string
+  time?: string
   reason?: string
   tokenNumber?: number
   status?: QueueStatus
@@ -457,27 +481,29 @@ export function addAppointmentToStore(input: {
   let created!: HmsAppointment
   mutateHmsState((prev) => {
     const maxToken = prev.appointments.reduce((m, a) => Math.max(m, a.token), 0)
-    const token = input.tokenNumber ?? maxToken + 2
+    const token = input.tokenNumber ?? maxToken + 1
     const fee = input.doctor.includes('Suman') ? 500 : 300
+    const cleanPhone = (input.phone || '').replace(/\D/g, '') || input.phone || '—'
     created = {
-      id: `APT-${String(token).padStart(3, '0')}`,
+      id: `APT-${Date.now()}-${token}`,
       token,
       name: input.name,
       age: input.age || 30,
       gender: input.gender || 'Male',
-      phone: input.phone || '—',
+      phone: cleanPhone,
       dept: input.dept || 'General OPD',
       doctor: input.doctor || 'Dr. O.P. Nag',
       date: input.date || nowDateStr(),
-      time: nowTimeStr(),
+      time: input.time || nowTimeStr(),
       fee,
       status: input.status ?? 'waiting',
       payment: 'pending',
       reason: input.reason || '',
     }
     const invoice: HmsInvoice = {
-      id: `INV-${nowDateStr().slice(0, 4)}-${String(prev.invoices.length + 41).padStart(3, '0')}`,
+      id: `INV-${nowDateStr().slice(0, 4)}-${String(prev.invoices.length + 1).padStart(3, '0')}`,
       patient: created.name,
+      patientPhone: cleanPhone,
       token: created.token,
       items: `OPD Consult (${created.dept})`,
       amount: fee,
@@ -496,6 +522,50 @@ export function addAppointmentToStore(input: {
     }
   })
   return created
+}
+
+export function cancelAppointmentInStore(appointmentId: string, actor = 'patient'): void {
+  mutateHmsState((prev) => {
+    const target = prev.appointments.find((a) => a.id === appointmentId)
+    if (!target) return prev
+    return {
+      ...prev,
+      appointments: prev.appointments.map((a) =>
+        a.id === appointmentId ? { ...a, status: 'cancelled' } : a,
+      ),
+      invoices: prev.invoices.map((inv) =>
+        inv.token === target.token && inv.status === 'pending'
+          ? { ...inv, status: 'cancelled' }
+          : inv,
+      ),
+      auditLogs: [
+        { ts: nowAuditTs(), actor, action: 'cancel_appointment', record: `Token #${target.token} · ${target.name}` },
+        ...prev.auditLogs,
+      ],
+    }
+  })
+}
+
+export function payInvoiceInStore(invoiceId: string, method = 'UPI', actor = 'patient'): void {
+  mutateHmsState((prev) => {
+    const target = prev.invoices.find((i) => i.id === invoiceId)
+    if (!target) return prev
+    return {
+      ...prev,
+      invoices: prev.invoices.map((i) =>
+        i.id === invoiceId ? { ...i, status: 'paid', method } : i,
+      ),
+      appointments: target.token
+        ? prev.appointments.map((a) =>
+            a.token === target.token ? { ...a, payment: 'paid', paymentMethod: 'online' } : a,
+          )
+        : prev.appointments,
+      auditLogs: [
+        { ts: nowAuditTs(), actor, action: 'pay_invoice', record: `${invoiceId} · ₹${target.amount} (${method})` },
+        ...prev.auditLogs,
+      ],
+    }
+  })
 }
 
 export function addCallbackToStore(input: { name: string; phone: string; reason: string; dept?: string }): void {
@@ -542,8 +612,9 @@ export function collectPaymentInStore(token: number, method: 'online' | 'cash'):
         )
       : [
           {
-            id: `INV-${nowDateStr().slice(0, 4)}-${String(prev.invoices.length + 41).padStart(3, '0')}`,
+            id: `INV-${nowDateStr().slice(0, 4)}-${String(prev.invoices.length + 1).padStart(3, '0')}`,
             patient: patient.name,
+            patientPhone: patient.phone,
             token: patient.token,
             items: 'OPD Consult',
             amount: patient.fee,
@@ -596,12 +667,13 @@ export function releaseConsultationInStore(input: {
   labOrders: Array<{ testName: string; category: 'Radiology' | 'Pathology' | 'Cardiology'; requiresFormF: boolean; price: number }>
 }): void {
   mutateHmsState((prev) => {
+    const cleanPhone = (input.patientPhone || '').replace(/\D/g, '') || input.patientPhone
     const newRx: HmsPrescription | null =
       input.rxItems.length > 0
         ? {
-            id: `RX-${nowDateStr().slice(0, 4)}-${String(prev.prescriptions.length + 41).padStart(3, '0')}`,
+            id: `RX-${nowDateStr().slice(0, 4)}-${String(prev.prescriptions.length + 1).padStart(3, '0')}`,
             patient: input.patientName,
-            patientPhone: input.patientPhone,
+            patientPhone: cleanPhone,
             doctor: input.doctorName,
             status: 'pending',
             issuedTime: nowTimeStr(),
@@ -622,9 +694,9 @@ export function releaseConsultationInStore(input: {
         : null
 
     const newLabOrders: HmsLabOrder[] = input.labOrders.map((o, idx) => ({
-      id: `LAB-${nowDateStr().slice(0, 4)}-${String(prev.labOrders.length + 81 + idx).padStart(3, '0')}`,
+      id: `LAB-${nowDateStr().slice(0, 4)}-${String(prev.labOrders.length + 1 + idx).padStart(3, '0')}`,
       patientName: input.patientName,
-      patientPhone: input.patientPhone,
+      patientPhone: cleanPhone,
       doctorName: input.doctorName,
       serviceName: o.testName,
       category: o.category,
@@ -638,8 +710,9 @@ export function releaseConsultationInStore(input: {
     const newLabInvoice: HmsInvoice | null =
       labTotal > 0
         ? {
-            id: `INV-${nowDateStr().slice(0, 4)}-${String(prev.invoices.length + 42).padStart(3, '0')}`,
+            id: `INV-${nowDateStr().slice(0, 4)}-${String(prev.invoices.length + 1).padStart(3, '0')}`,
             patient: input.patientName,
+            patientPhone: cleanPhone,
             token: input.token,
             items: input.labOrders.map((o) => o.testName).join(' · '),
             amount: labTotal,
@@ -696,9 +769,10 @@ export function publishLabReportInStore(orderId: string, verifiedBy: string, fin
     const order = prev.labOrders.find((o) => o.id === orderId)
     if (!order) return prev
     created = {
-      id: `REP-${903 + prev.labReports.length}`,
+      id: `REP-${String(prev.labReports.length + 1).padStart(3, '0')}`,
       orderId: order.id,
       patientName: order.patientName,
+      patientPhone: order.patientPhone,
       serviceName: order.serviceName,
       category: order.category,
       verifiedBy,
@@ -739,8 +813,9 @@ export function dispensePrescriptionInStore(rxId: string): void {
       return { ...s, stock: newStock, status }
     })
     const pharmInvoice: HmsInvoice = {
-      id: `INV-${nowDateStr().slice(0, 4)}-${String(prev.invoices.length + 45).padStart(3, '0')}`,
+      id: `INV-${nowDateStr().slice(0, 4)}-${String(prev.invoices.length + 1).padStart(3, '0')}`,
       patient: rx.patient,
+      patientPhone: rx.patientPhone,
       token: 0,
       items: `Pharmacy Rx (${rx.id})`,
       amount,
@@ -761,14 +836,231 @@ export function dispensePrescriptionInStore(rxId: string): void {
   })
 }
 
-export function restockMedicineInStore(stockId: string, addQty = 100): void {
+export function restockMedicineInStore(
+  stockId: string,
+  addQty = 100,
+  actorMeta?: { staffId: string; staffName: string },
+): void {
+  mutateHmsState((prev) => {
+    const target = prev.pharmacyStock.find((s) => s.id === stockId)
+    if (!target) return prev
+    const enteredByStaffId = actorMeta?.staffId || 'unknown'
+    const enteredByName = actorMeta?.staffName || 'Pharmacy'
+    const entry: HmsStockEntry = {
+      id: `STKE-${Date.now()}`,
+      stockId: target.id,
+      medicine: target.medicine,
+      batch: target.batch,
+      expiry: target.expiry,
+      quantityAdded: addQty,
+      pricePerUnit: target.pricePerUnit,
+      entryDate: nowDateStr(),
+      entryTime: nowTimeStr(),
+      enteredByStaffId,
+      enteredByName,
+      type: 'restock',
+    }
+    return {
+      ...prev,
+      pharmacyStock: prev.pharmacyStock.map((s) => {
+        if (s.id !== stockId) return s
+        const nextQty = s.stock + addQty
+        const nextStatus: HmsStockRow['status'] =
+          nextQty <= s.reorderPoint * 0.5 ? 'critical' : nextQty <= s.reorderPoint ? 'low_stock' : 'in_stock'
+        return { ...s, stock: nextQty, status: nextStatus }
+      }),
+      stockEntries: [entry, ...prev.stockEntries],
+      auditLogs: [
+        {
+          ts: nowAuditTs(),
+          actor: `${enteredByName} (${enteredByStaffId})`,
+          action: 'restock_inventory',
+          record: `${target.medicine} (+${addQty}) · Batch ${target.batch}`,
+        },
+        ...prev.auditLogs,
+      ],
+    }
+  })
+}
+
+export function addStockItemInStore(input: {
+  medicine: string
+  batch: string
+  expiry: string
+  stock: number
+  reorderPoint: number
+  pricePerUnit: number
+  entryDate?: string
+  enteredByStaffId?: string
+  enteredByName?: string
+}): void {
+  mutateHmsState((prev) => {
+    const status: HmsStockRow['status'] =
+      input.stock <= input.reorderPoint * 0.5
+        ? 'critical'
+        : input.stock <= input.reorderPoint
+          ? 'low_stock'
+          : 'in_stock'
+    const row: HmsStockRow = {
+      id: `STK-${Date.now()}`,
+      medicine: input.medicine.trim(),
+      batch: input.batch.trim(),
+      expiry: input.expiry,
+      stock: input.stock,
+      reorderPoint: input.reorderPoint,
+      pricePerUnit: input.pricePerUnit,
+      status,
+    }
+    const enteredByStaffId = input.enteredByStaffId || 'unknown'
+    const enteredByName = input.enteredByName || 'Pharmacy'
+    const entry: HmsStockEntry = {
+      id: `STKE-${Date.now()}`,
+      stockId: row.id,
+      medicine: row.medicine,
+      batch: row.batch,
+      expiry: row.expiry,
+      quantityAdded: row.stock,
+      pricePerUnit: row.pricePerUnit,
+      entryDate: input.entryDate || nowDateStr(),
+      entryTime: nowTimeStr(),
+      enteredByStaffId,
+      enteredByName,
+      type: 'new',
+    }
+    return {
+      ...prev,
+      pharmacyStock: [row, ...prev.pharmacyStock],
+      stockEntries: [entry, ...prev.stockEntries],
+      auditLogs: [
+        {
+          ts: nowAuditTs(),
+          actor: `${enteredByName} (${enteredByStaffId})`,
+          action: 'add_stock_item',
+          record: `${row.medicine} (${row.stock}) · Batch ${row.batch}`,
+        },
+        ...prev.auditLogs,
+      ],
+    }
+  })
+}
+
+export function addFeedbackInStore(input: {
+  appointmentId: string
+  patientName: string
+  patientPhone: string
+  doctor: string
+  rating: number
+  facilityRating: number
+  comment: string
+}): void {
   mutateHmsState((prev) => ({
     ...prev,
-    pharmacyStock: prev.pharmacyStock.map((s) =>
-      s.id === stockId ? { ...s, stock: s.stock + addQty, status: 'in_stock' } : s,
-    ),
+    feedbacks: [
+      {
+        id: `FB-${Date.now()}`,
+        appointmentId: input.appointmentId,
+        patientName: input.patientName,
+        patientPhone: input.patientPhone,
+        doctor: input.doctor,
+        rating: input.rating,
+        facilityRating: input.facilityRating,
+        comment: input.comment.trim(),
+        date: nowDateStr(),
+      },
+      ...prev.feedbacks,
+    ],
     auditLogs: [
-      { ts: nowAuditTs(), actor: 'pharmacy', action: 'restock_inventory', record: `${stockId} (+${addQty})` },
+      { ts: nowAuditTs(), actor: 'patient', action: 'submit_feedback', record: `${input.doctor} (${input.rating}★)` },
+      ...prev.auditLogs,
+    ],
+  }))
+}
+
+export function addBroadcastInStore(message: string, sender = 'Hospital Admin'): void {
+  mutateHmsState((prev) => ({
+    ...prev,
+    broadcasts: [
+      {
+        id: `BC-${Date.now()}`,
+        sender,
+        message: message.trim(),
+        sentAt: `${nowDateStr()} ${nowTimeStr()}`,
+      },
+      ...prev.broadcasts,
+    ],
+    auditLogs: [
+      { ts: nowAuditTs(), actor: 'admin', action: 'send_broadcast', record: message.trim().slice(0, 60) },
+      ...prev.auditLogs,
+    ],
+  }))
+}
+
+export function addAdmissionInStore(input: {
+  name: string
+  age: number
+  gender: string
+  dept: string
+  doctor: string
+  bed: string
+  status: HmsAdmission['status']
+  actor?: string
+}): void {
+  mutateHmsState((prev) => {
+    const row: HmsAdmission = {
+      id: `IPD-${String(prev.admissions.length + 1).padStart(3, '0')}`,
+      name: input.name.trim(),
+      age: input.age || 30,
+      gender: input.gender,
+      dept: input.dept,
+      doctor: input.doctor,
+      bed: input.bed.trim(),
+      admittedOn: nowDateStr(),
+      status: input.status,
+    }
+    return {
+      ...prev,
+      admissions: [row, ...prev.admissions],
+      auditLogs: [
+        { ts: nowAuditTs(), actor: input.actor || 'admin', action: 'admit_ipd_patient', record: `${row.id} · ${row.name} (${row.bed})` },
+        ...prev.auditLogs,
+      ],
+    }
+  })
+}
+
+export function updateAdmissionStatusInStore(id: string, status: HmsAdmission['status'], actor = 'admin'): void {
+  mutateHmsState((prev) => ({
+    ...prev,
+    admissions: prev.admissions.map((a) => (a.id === id ? { ...a, status } : a)),
+    auditLogs: [
+      { ts: nowAuditTs(), actor, action: `ipd_${status}`, record: id },
+      ...prev.auditLogs,
+    ],
+  }))
+}
+
+export function addDepartmentInStore(name: string): void {
+  const clean = name.trim()
+  if (!clean) return
+  mutateHmsState((prev) => {
+    if (prev.departments.some((d) => d.toLowerCase() === clean.toLowerCase())) return prev
+    return {
+      ...prev,
+      departments: [...prev.departments, clean],
+      auditLogs: [
+        { ts: nowAuditTs(), actor: 'admin', action: 'add_department', record: clean },
+        ...prev.auditLogs,
+      ],
+    }
+  })
+}
+
+export function saveClinicSettingsInStore(settings: HmsClinicSettings): void {
+  mutateHmsState((prev) => ({
+    ...prev,
+    clinicSettings: settings,
+    auditLogs: [
+      { ts: nowAuditTs(), actor: 'admin', action: 'update_clinic_settings', record: settings.hospitalName },
       ...prev.auditLogs,
     ],
   }))

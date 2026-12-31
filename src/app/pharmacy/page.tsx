@@ -1,12 +1,16 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import StaffShell, { StatCard } from '@/components/StaffShell'
+import StaffProfileBanner from '@/components/StaffProfileBanner'
 import {
   useHmsState,
+  useActiveSession,
   dispensePrescriptionInStore,
   restockMedicineInStore,
+  addStockItemInStore,
 } from '@/lib/hms-store'
+import { getRegistry } from '@/lib/registry'
 import {
   PillIcon,
   ReceiptIcon,
@@ -47,77 +51,84 @@ interface StockRow {
   status: 'in_stock' | 'low_stock' | 'critical'
 }
 
-const INITIAL_RX: Prescription[] = [
-  {
-    id: 'RX-2026-041',
-    patient: 'Anil Sharma',
-    patientPhone: '98••• ••210',
-    doctor: 'Dr. Suman Nag',
-    status: 'pending',
-    issuedTime: '09:25 AM',
-    items: [
-      { name: 'Tab. Telmisartan 40mg', dosage: '40mg', frequency: 'OD (Morning)', days: 30, pricePerUnit: 12, quantity: 30 },
-      { name: 'Tab. Atorvastatin 10mg', dosage: '10mg', frequency: 'HS (Night)', days: 30, pricePerUnit: 28, quantity: 30 },
-      { name: 'Tab. Aspirin 75mg', dosage: '75mg', frequency: 'OD (Afternoon)', days: 30, pricePerUnit: 2, quantity: 30 },
-    ],
-  },
-  {
-    id: 'RX-2026-042',
-    patient: 'Ramesh Verma',
-    patientPhone: '94••• ••876',
-    doctor: 'Dr. O.P. Nag',
-    status: 'pending',
-    issuedTime: '10:02 AM',
-    items: [
-      { name: 'Tab. Metformin 500mg', dosage: '500mg', frequency: 'BID (Before meals)', days: 30, pricePerUnit: 3, quantity: 60 },
-      { name: 'Insulin Glargine 100u/ml (Vial)', dosage: '10u SC', frequency: 'Once daily (Before bed)', days: 30, pricePerUnit: 450, quantity: 1 },
-    ],
-  },
-  {
-    id: 'RX-2026-043',
-    patient: 'Kavita Singh',
-    patientPhone: '97••• ••045',
-    doctor: 'Dr. Suman Nag',
-    status: 'pending',
-    issuedTime: '10:18 AM',
-    items: [
-      { name: 'Salbutamol Inhaler 200mcg', dosage: '200mcg', frequency: 'BDS (As needed)', days: 30, pricePerUnit: 280, quantity: 2 },
-      { name: 'Tab. Prednisolone 10mg', dosage: '10mg', frequency: 'Tapering dose over 7 days', days: 7, pricePerUnit: 2, quantity: 21 },
-    ],
-  },
-  {
-    id: 'RX-2026-038',
-    patient: 'Mohan Gupta',
-    patientPhone: '90••• ••332',
-    doctor: 'Dr. O.P. Nag',
-    status: 'dispensed',
-    issuedTime: '08:40 AM',
-    items: [
-      { name: 'Tab. Amlodipine 5mg', dosage: '5mg', frequency: 'OD', days: 30, pricePerUnit: 4, quantity: 30 },
-      { name: 'Tab. Metoprolol 25mg', dosage: '25mg', frequency: 'BID', days: 30, pricePerUnit: 6, quantity: 60 },
-    ],
-  },
-]
 
-const INITIAL_STOCK: StockRow[] = [
-  { id: 's1', medicine: 'Tab. Telmisartan 40mg', batch: 'TL-40-0924', expiry: '2027-09-15', stock: 240, reorderPoint: 50, pricePerUnit: 12, status: 'in_stock' },
-  { id: 's2', medicine: 'Tab. Atorvastatin 10mg', batch: 'AT-10-0824', expiry: '2027-08-22', stock: 120, reorderPoint: 40, pricePerUnit: 28, status: 'in_stock' },
-  { id: 's3', medicine: 'Tab. Metformin 500mg', batch: 'MF-500-1223', expiry: '2027-12-01', stock: 38, reorderPoint: 100, pricePerUnit: 3, status: 'critical' },
-  { id: 's4', medicine: 'Insulin Glargine 100u/ml', batch: 'IG-100-1124', expiry: '2026-08-10', stock: 18, reorderPoint: 15, pricePerUnit: 450, status: 'low_stock' },
-  { id: 's5', medicine: 'Salbutamol Inhaler 200mcg', batch: 'SB-200-0624', expiry: '2026-11-30', stock: 12, reorderPoint: 10, pricePerUnit: 280, status: 'low_stock' },
-  { id: 's6', medicine: 'Tab. Aspirin 75mg', batch: 'AS-75-1024', expiry: '2028-02-05', stock: 450, reorderPoint: 100, pricePerUnit: 2, status: 'in_stock' },
-  { id: 's7', medicine: 'Tab. Prednisolone 10mg', batch: 'PD-10-0525', expiry: '2027-03-18', stock: 28, reorderPoint: 30, pricePerUnit: 2, status: 'low_stock' },
-]
 
 const REORDERED: Set<string> = new Set()
 
 export default function PharmacyPanel() {
   const hms = useHmsState()
+  const { session } = useActiveSession()
   const [tab, setTab] = useState('queue')
   const prescriptions: Prescription[] = hms.prescriptions
   const stock: StockRow[] = hms.pharmacyStock
   const [dispensedReceipt, setDispensedReceipt] = useState<Prescription | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [canManageStock, setCanManageStock] = useState(false)
+  const [showAddStock, setShowAddStock] = useState(false)
+  const [stockMsg, setStockMsg] = useState<string | null>(null)
+  const [stockForm, setStockForm] = useState({
+    medicine: '',
+    batch: '',
+    expiry: '',
+    stock: '',
+    reorderPoint: '20',
+    pricePerUnit: '',
+    entryDate: '',
+  })
+
+  useEffect(() => {
+    const today = new Date().toISOString().slice(0, 10)
+    setStockForm((prev) => (prev.entryDate ? prev : { ...prev, entryDate: today }))
+  }, [])
+
+  useEffect(() => {
+    if (!session) {
+      setCanManageStock(false)
+      return
+    }
+    if (session.role === 'admin') {
+      setCanManageStock(true)
+      return
+    }
+    const entry = getRegistry().find((e) => e.id.toUpperCase() === session.id.toUpperCase())
+    setCanManageStock(Boolean(entry?.canManageStock))
+  }, [session])
+
+  const handleAddStock = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!canManageStock) return
+    if (!stockForm.medicine.trim() || !stockForm.batch.trim() || !stockForm.stock) {
+      setStockMsg('Please fill in Medicine name, Batch number, and Quantity.')
+      return
+    }
+    const qty = Number(stockForm.stock)
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setStockMsg('Quantity must be greater than zero.')
+      return
+    }
+    addStockItemInStore({
+      medicine: stockForm.medicine,
+      batch: stockForm.batch,
+      expiry: stockForm.expiry || '—',
+      stock: qty,
+      reorderPoint: Number(stockForm.reorderPoint) || 20,
+      pricePerUnit: Number(stockForm.pricePerUnit) || 0,
+      entryDate: stockForm.entryDate,
+      enteredByStaffId: session?.id || 'PHAR-001',
+      enteredByName: session?.name || 'Hospital Pharmacy',
+    })
+    setStockMsg(`Added ${stockForm.medicine.trim()} (+${qty} units) and logged entry date ${stockForm.entryDate || 'today'}.`)
+    setStockForm((prev) => ({
+      ...prev,
+      medicine: '',
+      batch: '',
+      expiry: '',
+      stock: '',
+      reorderPoint: '20',
+      pricePerUnit: '',
+    }))
+    setShowAddStock(false)
+  }
 
   const tabs = [
     { id: 'queue', label: 'Prescription Queue' },
@@ -160,6 +171,13 @@ export default function PharmacyPanel() {
     >
       {tab === 'queue' && (
         <div className="space-y-6">
+          <StaffProfileBanner
+            fallbackName="Hospital Pharmacy"
+            fallbackId="PHAR-001"
+            fallbackRole="Pharmacy"
+            department="E-Prescription Dispensing · Batch Inventory · Billing"
+            meshClass="card-mesh-coral"
+          />
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <StatCard label="Pending Prescriptions" value={stats.pendingCount} accent="blue" />
             <StatCard label="Dispensed Today" value={stats.dispensedCount} accent="teal" />
@@ -280,6 +298,140 @@ export default function PharmacyPanel() {
 
       {tab === 'inventory' && (
         <div className="space-y-4">
+          {canManageStock ? (
+            <div className="bg-teal-50 border border-teal-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-teal-800">
+                <CheckCircleIcon size={15} className="shrink-0 text-teal-600" />
+                <span>
+                  <strong>Authorized Stock Manager:</strong> You can add new medicines and restock batches. Every change is logged with date, time, and your staff ID.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddStock((v) => !v)
+                  setStockMsg(null)
+                }}
+                className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition shrink-0"
+              >
+                {showAddStock ? 'Close Form' : '+ Add New Stock'}
+              </button>
+            </div>
+          ) : (
+            <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-start gap-2.5 text-xs text-amber-800">
+              <AlertTriangleIcon size={15} className="shrink-0 text-amber-600 mt-0.5" />
+              <div>
+                <p className="font-bold">Stock Management Locked (View Only)</p>
+                <p className="text-amber-700 mt-0.5">
+                  Only the pharmacist selected as <strong>Stock Manager</strong> by Admin in the Registry can add or restock medicines. You can still search inventory and dispense prescriptions.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {stockMsg && (
+            <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium px-4 py-2.5 rounded-xl flex items-center justify-between">
+              <span>{stockMsg}</span>
+              <button onClick={() => setStockMsg(null)} className="text-emerald-600 hover:text-emerald-900 font-bold ml-3">Dismiss</button>
+            </div>
+          )}
+
+          {canManageStock && showAddStock && (
+            <form onSubmit={handleAddStock} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                  <PackageIcon size={16} className="text-teal-600" /> Add New Medicine Stock Entry
+                </h3>
+                <span className="text-[11px] text-slate-400">
+                  Logged under {session?.name || 'Pharmacy'} ({session?.id || 'PHAR-001'})
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Medicine Name *</label>
+                  <input
+                    value={stockForm.medicine}
+                    onChange={(e) => setStockForm({ ...stockForm, medicine: e.target.value })}
+                    placeholder="e.g. Tab. Paracetamol 500mg"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-teal-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Batch No. *</label>
+                  <input
+                    value={stockForm.batch}
+                    onChange={(e) => setStockForm({ ...stockForm, batch: e.target.value })}
+                    placeholder="e.g. B-2026-04"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono outline-none focus:ring-2 focus:ring-teal-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Expiry Date</label>
+                  <input
+                    type="date"
+                    value={stockForm.expiry}
+                    onChange={(e) => setStockForm({ ...stockForm, expiry: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Entry Date *</label>
+                  <input
+                    type="date"
+                    value={stockForm.entryDate}
+                    onChange={(e) => setStockForm({ ...stockForm, entryDate: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-teal-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Quantity *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={stockForm.stock}
+                    onChange={(e) => setStockForm({ ...stockForm, stock: e.target.value })}
+                    placeholder="e.g. 200"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-teal-500"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Reorder Point</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={stockForm.reorderPoint}
+                    onChange={(e) => setStockForm({ ...stockForm, reorderPoint: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wide mb-1">Price / Unit (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={stockForm.pricePerUnit}
+                    onChange={(e) => setStockForm({ ...stockForm, pricePerUnit: e.target.value })}
+                    placeholder="e.g. 2.50"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <button
+                    type="submit"
+                    className="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold py-2.5 rounded-lg transition"
+                  >
+                    Save Stock Entry
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
+
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="relative w-full sm:w-64">
               <SearchIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -311,35 +463,102 @@ export default function PharmacyPanel() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredStock.map((row) => (
-                    <tr key={row.id} className="hover:bg-slate-50 text-sm">
-                      <td className="px-4 py-3 font-semibold text-slate-900">{row.medicine}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-slate-500">{row.batch}</td>
-                      <td className="px-4 py-3 text-xs text-slate-600">{row.expiry}</td>
-                      <td className="px-4 py-3 font-bold text-slate-900">{row.stock} units</td>
-                      <td className="px-4 py-3">
-                        <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${
-                          row.status === 'in_stock' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                          row.status === 'low_stock' ? 'bg-amber-50 text-amber-700 border-amber-200' :
-                          'bg-red-50 text-red-700 border-red-200'
-                        }`}>
-                          {row.status === 'in_stock' ? 'Healthy' : row.status === 'low_stock' ? 'Reorder Soon' : 'CRITICAL'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {row.status !== 'in_stock' ? (
-                          <button
-                            onClick={() => restockMedicineInStore(row.id, 100)}
-                            className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-full hover:bg-teal-100 transition flex items-center gap-1"
-                          >
-                            <RefreshCwIcon size={12} /> Restock +100
-                          </button>
-                        ) : (
-                          <span className="text-xs text-slate-400">—</span>
-                        )}
+                  {filteredStock.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-400">
+                        No medicines in stock yet.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    filteredStock.map((row) => (
+                      <tr key={row.id} className="hover:bg-slate-50 text-sm">
+                        <td className="px-4 py-3 font-semibold text-slate-900">{row.medicine}</td>
+                        <td className="px-4 py-3 font-mono text-xs text-slate-500">{row.batch}</td>
+                        <td className="px-4 py-3 text-xs text-slate-600">{row.expiry}</td>
+                        <td className="px-4 py-3 font-bold text-slate-900">{row.stock} units</td>
+                        <td className="px-4 py-3">
+                          <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${
+                            row.status === 'in_stock' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                            row.status === 'low_stock' ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                            'bg-red-50 text-red-700 border-red-200'
+                          }`}>
+                            {row.status === 'in_stock' ? 'Healthy' : row.status === 'low_stock' ? 'Reorder Soon' : 'CRITICAL'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {canManageStock && row.status !== 'in_stock' ? (
+                            <button
+                              onClick={() =>
+                                restockMedicineInStore(row.id, 100, {
+                                  staffId: session?.id || 'PHAR-001',
+                                  staffName: session?.name || 'Hospital Pharmacy',
+                                })
+                              }
+                              className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-full hover:bg-teal-100 transition inline-flex items-center gap-1"
+                            >
+                              <RefreshCwIcon size={12} /> Restock +100
+                            </button>
+                          ) : (
+                            <span className="text-xs text-slate-400">{canManageStock ? '—' : 'Locked'}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="font-bold text-slate-900 text-sm">Stock Entry History</h3>
+              <span className="text-xs text-slate-400">{hms.stockEntries.length} logged</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-100 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <tr>
+                    <th className="px-4 py-3">Entry Date & Time</th>
+                    <th className="px-4 py-3">Medicine</th>
+                    <th className="px-4 py-3">Batch</th>
+                    <th className="px-4 py-3">Qty Added</th>
+                    <th className="px-4 py-3">Price / Unit</th>
+                    <th className="px-4 py-3">Type</th>
+                    <th className="px-4 py-3">Entered By</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {hms.stockEntries.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-6 text-center text-slate-400">
+                        No stock entries logged yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    hms.stockEntries.map((entry) => (
+                      <tr key={entry.id} className="hover:bg-slate-50">
+                        <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
+                          <span className="font-semibold text-slate-900">{entry.entryDate}</span> · {entry.entryTime}
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">{entry.medicine}</td>
+                        <td className="px-4 py-3 font-mono text-slate-500">{entry.batch || '—'}</td>
+                        <td className="px-4 py-3 font-bold text-emerald-700">+{entry.quantityAdded}</td>
+                        <td className="px-4 py-3 text-slate-700">₹{entry.pricePerUnit}</td>
+                        <td className="px-4 py-3">
+                          <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase border ${
+                            entry.type === 'new' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-teal-50 text-teal-700 border-teal-200'
+                          }`}>
+                            {entry.type === 'new' ? 'New Stock' : 'Restock'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">
+                          <span className="font-semibold">{entry.enteredByName}</span>{' '}
+                          <span className="font-mono text-slate-400">({entry.enteredByStaffId})</span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react'
 const announcements = [
   {
     tag: 'NEW DOCTOR OPD',
-    title: 'Dr. Suman Nag Available for Special Cardiology & Diabetes OPD',
+    title: 'Dr. Suman Nag Available for Gynaecology & Women’s Health OPD',
     desc: 'Book your slot online or via reception for priority consultation.',
   },
   {

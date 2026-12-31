@@ -8,18 +8,18 @@ import { PhoneCallIcon } from '@/components/icons/MedicalIcons'
 const slides = [
   {
     name: 'Dr. O.P. Nag',
-    role: 'MBBS · MD Medicine (SMS Medical Jaipur)',
-    reg: 'CGMC 5284/2014',
+    role: 'MBBS (Raipur Medical College) · MD Medicine (SMS Jaipur)',
+    reg: 'General Medicine',
     photo: '/doctors/doctor-b.png',
-    quote: '"A good doctor treats the disease, but a great doctor treats the patient who has the disease with absolute dedication."',
+    quote: 'Specialist care for Asthma, Blood Pressure, Diabetes, Heart, Kidney, Epilepsy, Stroke, Skin, Joint Pain, Digestive, Migraine & Urinary conditions.',
     hospital: 'Jeevan Hospital · Kondagaon'
   },
   {
     name: 'Dr. Suman Nag',
-    role: 'MBBS · M.S. (Gynaecologist)',
-    reg: 'CGMC 7455/2017',
+    role: 'MBBS (Pt. J.N.M., Raipur)',
+    reg: 'Gynaecologist (स्त्री रोग विशेषज्ञ)',
     photo: '/doctors/doctor-a.png',
-    quote: '"Compassion is the core of medicine; every mother and child who walks through our doors is treated like family."',
+    quote: 'Dedicated Obstetrics & Gynaecology care at Jeevan Hospital, Kondagaon.',
     hospital: 'Jeevan Hospital · Kondagaon'
   }
 ]

@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #ffffff;
   --foreground: #0f172a;
@@ -11,6 +13,11 @@
   --lime-bg: #f0fdf4;
 }
 
+.dark {
+  --background: #060b18;
+  --foreground: #f1f5f9;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -18,34 +25,202 @@
   --font-mono: var(--font-geist-mono);
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 .btn-gradient {
-  background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
+  background: linear-gradient(135deg, #2563eb 0%, #3b82f6 55%, #0ea5e9 100%);
 }
 
 .btn-gradient:hover {
-  background: linear-gradient(135deg, #0f766e 0%, #0369a1 100%);
+  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 60%, #0284c7 100%);
+}
+
+/* Signature dreamy cobalt + lavender + warm coral mesh gradients */
+.hero-mesh {
+  background-color: #4f7cf7;
+  background-image:
+    radial-gradient(at 8% 20%, #3b82f6 0px, transparent 55%),
+    radial-gradient(at 42% 55%, #f29f8f 0px, transparent 56%),
+    radial-gradient(at 55% 88%, #c084c4 0px, transparent 52%),
+    radial-gradient(at 88% 15%, #9ec5fe 0px, transparent 58%),
+    radial-gradient(at 92% 78%, #d6e4ff 0px, transparent 55%),
+    radial-gradient(at 15% 88%, #2563eb 0px, transparent 55%);
+}
+
+.dark .hero-mesh {
+  background-color: #0b1636;
+  background-image:
+    radial-gradient(at 10% 18%, #1d4ed8 0px, transparent 54%),
+    radial-gradient(at 44% 58%, rgba(239, 114, 128, 0.55) 0px, transparent 56%),
+    radial-gradient(at 58% 90%, rgba(124, 58, 237, 0.52) 0px, transparent 52%),
+    radial-gradient(at 88% 14%, #1e40af 0px, transparent 58%),
+    radial-gradient(at 92% 80%, #172554 0px, transparent 55%),
+    radial-gradient(at 15% 90%, #0f172a 0px, transparent 55%);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.card-mesh-coral {
+  background-color: #6b7ff5;
+  background-image:
+    radial-gradient(at 15% 20%, #3b82f6 0px, transparent 60%),
+    radial-gradient(at 85% 45%, #ef8e7d 0px, transparent 62%),
+    radial-gradient(at 50% 95%, #7c5ce6 0px, transparent 60%);
+}
+
+.dark .card-mesh-coral {
+  background-color: #2e256b;
+  background-image:
+    radial-gradient(at 15% 20%, #1d4ed8 0px, transparent 60%),
+    radial-gradient(at 85% 45%, rgba(239, 114, 128, 0.7) 0px, transparent 62%),
+    radial-gradient(at 50% 95%, #5b21b6 0px, transparent 60%);
+}
+
+.card-mesh-cobalt {
+  background-color: #1e3a8a;
+  background-image:
+    radial-gradient(at 15% 15%, #3b82f6 0px, transparent 58%),
+    radial-gradient(at 80% 80%, #60a5fa 0px, transparent 55%),
+    radial-gradient(at 50% 45%, #1d4ed8 0px, transparent 65%);
+}
+
+.dark .card-mesh-cobalt {
+  background-color: #0c1a40;
+  background-image:
+    radial-gradient(at 15% 15%, #2563eb 0px, transparent 58%),
+    radial-gradient(at 80% 80%, #0ea5e9 0px, transparent 55%),
+    radial-gradient(at 50% 45%, #1e3a8a 0px, transparent 65%);
+}
+
+.hotline-mesh {
+  background-color: #ef8e7d;
+  background-image:
+    radial-gradient(at 12% 50%, #f59e8b 0px, transparent 60%),
+    radial-gradient(at 55% 40%, #c084c4 0px, transparent 60%),
+    radial-gradient(at 92% 50%, #60a5fa 0px, transparent 62%);
+}
+
+.dark .hotline-mesh {
+  background-color: #4c1d45;
+  background-image:
+    radial-gradient(at 12% 50%, rgba(244, 114, 182, 0.55) 0px, transparent 60%),
+    radial-gradient(at 55% 40%, rgba(124, 58, 237, 0.55) 0px, transparent 60%),
+    radial-gradient(at 92% 50%, rgba(37, 99, 235, 0.75) 0px, transparent 62%);
+}
+
+.portrait-mesh {
+  background-color: #dbeafe;
+  background-image:
+    radial-gradient(at 20% 25%, #bfdbfe 0px, transparent 60%),
+    radial-gradient(at 82% 72%, #fbcfe8 0px, transparent 58%),
+    radial-gradient(at 78% 18%, #e0e7ff 0px, transparent 55%);
+}
+
+.dark .portrait-mesh {
+  background-color: #101d3b;
+  background-image:
+    radial-gradient(at 20% 25%, rgba(37, 99, 235, 0.45) 0px, transparent 60%),
+    radial-gradient(at 82% 72%, rgba(236, 72, 153, 0.25) 0px, transparent 58%),
+    radial-gradient(at 78% 18%, rgba(99, 102, 241, 0.35) 0px, transparent 55%);
+}
+
+.glass-hero-card {
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.1);
+}
+
+.dark .glass-hero-card {
+  background: rgba(10, 18, 40, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+}
+
+.liquid-glass-card {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(240, 240, 240, 0.16) 50%,
+    rgba(255, 255, 255, 0.28) 100%
+  );
+  backdrop-filter: blur(28px) saturate(115%);
+  -webkit-backdrop-filter: blur(28px) saturate(115%);
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.14),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.35);
+}
+
+.dark .liquid-glass-card {
+  background: linear-gradient(
+    145deg,
+    rgba(24, 24, 27, 0.62) 0%,
+    rgba(39, 39, 42, 0.38) 50%,
+    rgba(24, 24, 27, 0.56) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.5),
+    inset 0 1px 1px rgba(255, 255, 255, 0.25),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08);
 }
 
 .glass-card {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 12px 36px rgba(37, 99, 235, 0.06);
+}
+
+.dark .glass-card {
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(51, 65, 85, 0.8);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.4);
 }
 
 .text-gradient {
-  background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
+  background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 26s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
 }
 
 /* Print-friendly styles for prescriptions & invoices */

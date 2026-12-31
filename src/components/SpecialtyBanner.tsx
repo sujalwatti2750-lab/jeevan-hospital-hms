@@ -1,6 +1,6 @@
 'use client'
 
-const chips = ['Multi-Specialty', 'Cardiology', 'Diabetes Care', '24×7 Emergency', 'In-House Diagnostics', 'Sonography', 'Pathology']
+const chips = ['Asthma', 'Blood Pressure', 'Diabetes', 'Heart Care', 'Kidney Care', 'Epilepsy', 'Stroke', 'Skin Care', 'Back & Joint Pain', 'Migraine', 'Gynaecology']
 
 export default function SpecialtyBanner() {
   return (
