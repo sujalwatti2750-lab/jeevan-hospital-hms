@@ -9,6 +9,7 @@ import {
   updateLabOrderStatusInStore,
   publishLabReportInStore,
 } from '@/lib/hms-store'
+import { whatsappLabReportReadyUrl } from '@/lib/whatsapp'
 import {
   FolderIcon,
   AlertTriangleIcon,
@@ -185,9 +186,28 @@ export default function LabPanel() {
                         <UploadIcon size={14} /> Upload & Publish Report
                       </button>
                     ) : (
-                      <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full">
-                        Completed & Published
-                      </span>
+                      <div className="flex items-center gap-2 flex-wrap justify-end">
+                        <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full">
+                          Completed & Published
+                        </span>
+                        {(() => {
+                          const waUrl = whatsappLabReportReadyUrl({
+                            phone: o.patientPhone,
+                            patientName: o.patientName,
+                            testName: o.serviceName,
+                          })
+                          return waUrl ? (
+                            <a
+                              href={waUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-full transition"
+                            >
+                              WhatsApp Report
+                            </a>
+                          ) : null
+                        })()}
+                      </div>
                     )}
                   </div>
                 </div>

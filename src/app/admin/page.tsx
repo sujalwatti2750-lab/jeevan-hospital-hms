@@ -110,6 +110,33 @@ export default function AdminPanel() {
   const [regPhone, setRegPhone] = useState('')
   const [regSearch, setRegSearch] = useState('')
   const [registryMsg, setRegistryMsg] = useState<string | null>(null)
+  const [lockedDevices, setLockedDevices] = useState<Record<string, boolean>>({})
+
+  useEffect(() => {
+    let active = true
+    const loadLocks = async () => {
+      try {
+        const res = await fetch('/api/auth/device-session')
+        if (!res.ok) return
+        const data = (await res.json()) as {
+          ok?: boolean
+          sessions?: { staffId: string }[]
+        }
+        if (!active || !data.ok || !Array.isArray(data.sessions)) return
+        const map: Record<string, boolean> = {}
+        for (const s of data.sessions) {
+          map[s.staffId.toUpperCase()] = true
+        }
+        setLockedDevices(map)
+      } catch {
+        // Ignore offline fetch failure
+      }
+    }
+    void loadLocks()
+    return () => {
+      active = false
+    }
+  }, [tab])
 
   // Broadcast
   const [broadcastMessage, setBroadcastMessage] = useState('')
@@ -179,6 +206,26 @@ export default function AdminPanel() {
     )
     setRegistry(next)
     saveRegistry(next)
+  }
+
+  const resetDeviceLock = async (staffId: string) => {
+    try {
+      const res = await fetch('/api/auth/device-session', {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ staffId, force: true }),
+      })
+      if (res.ok) {
+        setLockedDevices((prev) => {
+          const next = { ...prev }
+          delete next[staffId.toUpperCase()]
+          return next
+        })
+        setRegistryMsg(`Device lock cleared for ${staffId}. Staff can sign in on a new device now.`)
+      }
+    } catch {
+      setRegistryMsg(`Could not reset device lock for ${staffId}.`)
+    }
   }
 
   const removeRegistryEntry = (id: string) => {
@@ -826,6 +873,18 @@ export default function AdminPanel() {
                             {e.canManageStock ? 'Stock Manager: On' : 'Allow Stock'}
                           </button>
                         )}
+                        {(e.role === 'nurse' ||
+                          e.role === 'receptionist' ||
+                          e.role === 'pharmacist') &&
+                          lockedDevices[e.id.toUpperCase()] && (
+                            <button
+                              onClick={() => void resetDeviceLock(e.id)}
+                              title="Unlock this staff ID so it can sign in on a new device"
+                              className="text-xs font-bold px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition"
+                            >
+                              Reset Device Lock
+                            </button>
+                          )}
                         <button
                           onClick={() => toggleVerified(e.id)}
                           className={`text-xs font-bold px-3 py-1.5 rounded-full transition flex items-center gap-1 ${

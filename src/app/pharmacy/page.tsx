@@ -511,9 +511,43 @@ export default function PharmacyPanel() {
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="font-bold text-slate-900 text-sm">Stock Entry History</h3>
-              <span className="text-xs text-slate-400">{hms.stockEntries.length} logged</span>
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h3 className="font-bold text-slate-900 text-sm">Stock Entry History</h3>
+                <span className="text-xs text-slate-400">{hms.stockEntries.length} logged</span>
+              </div>
+              {hms.stockEntries.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const headers = ['Date', 'Time', 'Medicine', 'Batch', 'QtyAdded', 'PricePerUnit', 'Type', 'EnteredBy', 'StaffId']
+                    const rows = hms.stockEntries.map((entry) => [
+                      entry.entryDate,
+                      entry.entryTime,
+                      entry.medicine,
+                      entry.batch,
+                      entry.quantityAdded,
+                      entry.pricePerUnit,
+                      entry.type,
+                      entry.enteredByName,
+                      entry.enteredByStaffId,
+                    ])
+                    const csv = [headers, ...rows]
+                      .map((r) => r.map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`).join(','))
+                      .join('\n')
+                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+                    const url = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = url
+                    a.download = `jeevan-hospital-stock-entries-${new Date().toISOString().slice(0, 10)}.csv`
+                    a.click()
+                    URL.revokeObjectURL(url)
+                  }}
+                  className="text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg transition"
+                >
+                  Export CSV (Marg ERP)
+                </button>
+              )}
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">

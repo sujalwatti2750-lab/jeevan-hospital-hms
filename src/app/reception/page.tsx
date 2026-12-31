@@ -12,6 +12,7 @@ import {
   saveVitalsInStore,
   updateCallbackStatusInStore,
 } from '@/lib/hms-store'
+import { whatsappTurnNextUrl } from '@/lib/whatsapp'
 import {
   ActivityIcon,
   CheckCircleIcon,
@@ -246,10 +247,28 @@ export default function ReceptionPanel() {
                 <p className="text-slate-400 text-sm font-medium">Call the next checked-in patient</p>
               )}
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
               <button onClick={callNext} className="bg-lime-500 hover:bg-lime-600 text-slate-950 text-xs font-bold px-4 py-2.5 rounded-lg flex items-center gap-2 transition">
                 <SpeakerIcon size={14} /> Call Next
               </button>
+              {nowServing && (() => {
+                const waUrl = whatsappTurnNextUrl({
+                  phone: nowServing.phone,
+                  patientName: nowServing.name,
+                  tokenNumber: nowServing.token,
+                  doctorName: nowServing.doctor,
+                })
+                return waUrl ? (
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg flex items-center gap-2 transition"
+                  >
+                    WhatsApp Alert
+                  </a>
+                ) : null
+              })()}
               <button onClick={markNoShow} className="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 text-xs font-bold px-4 py-2.5 rounded-lg flex items-center gap-2 transition">
                 <XMarkIcon size={14} /> No-Show
               </button>
