@@ -28,7 +28,7 @@ export interface RegistryEntry {
 const STORAGE_KEY = 'jeevan_hospital_registry'
 
 const SEED: RegistryEntry[] = [
-  { id: 'DOC-001', role: 'doctor', name: 'Dr. Suman Nag', photo: '', verified: true, meta: 'Cardiology', createdAt: '2026-01-01', password: '1111', phone: '9876543210', email: 'suman.nag@jhospital.com', isPresent: true, callToken: 'CALL-001', createdBy: 'system', updatedAt: '2026-01-01' },
+  { id: 'DOC-001', role: 'doctor', name: 'Dr. Suman Nag', photo: '', verified: true, meta: 'Gynaecology', createdAt: '2026-01-01', password: '1111', phone: '9876543210', email: 'suman.nag@jhospital.com', isPresent: true, callToken: 'CALL-001', createdBy: 'system', updatedAt: '2026-01-01' },
   { id: 'DOC-002', role: 'doctor', name: 'Dr. O.P. Nag', photo: '', verified: true, meta: 'General Medicine', createdAt: '2026-01-01', password: '1111', phone: '9876543211', email: 'op.nag@jhospital.com', isPresent: true, callToken: 'CALL-002', createdBy: 'system', updatedAt: '2026-01-01' },
   { id: 'NUR-001', role: 'nurse', name: 'Priya Verma', photo: '', verified: true, meta: 'IPD Ward', createdAt: '2026-01-01', password: '2222', phone: '9876543212', isPresent: true, callToken: 'CALL-003', createdBy: 'system', updatedAt: '2026-01-01' },
   { id: 'NUR-002', role: 'nurse', name: 'Rohit Sahu', photo: '', verified: false, meta: 'OPD', createdAt: '2026-06-15', password: '2222', phone: '9876543213', isPresent: true, callToken: 'CALL-004', createdBy: 'system', updatedAt: '2026-06-15' },

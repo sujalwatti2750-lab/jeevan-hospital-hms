@@ -3,6 +3,14 @@
 import { useMemo, useState } from 'react'
 import StaffShell, { StatCard } from '@/components/StaffShell'
 import {
+  useHmsState,
+  addAppointmentToStore,
+  updateAppointmentStatusInStore,
+  collectPaymentInStore,
+  saveVitalsInStore,
+  updateCallbackStatusInStore,
+} from '@/lib/hms-store'
+import {
   ActivityIcon,
   CheckCircleIcon,
   MapPinIcon,
@@ -102,10 +110,11 @@ const STATUS_BADGE: Record<QueueStatus, { label: string; cls: string }> = {
 }
 
 export default function ReceptionPanel() {
+  const hms = useHmsState()
   const [tab, setTab] = useState('queue')
-  const [queue, setQueue] = useState<QueuePatient[]>(INITIAL_QUEUE)
-  const [callbacks, setCallbacks] = useState<CallbackRow[]>(INITIAL_CALLBACKS)
-  const [invoices, setInvoices] = useState<InvoiceRow[]>(INITIAL_INVOICES)
+  const queue: QueuePatient[] = hms.appointments
+  const callbacks: CallbackRow[] = hms.callbacks
+  const invoices: InvoiceRow[] = hms.invoices
   const [walkIn, setWalkIn] = useState({ name: '', age: '', gender: 'Male', phone: '', dept: 'General OPD', doctor: 'Dr. O.P. Nag' })
   const [registered, setRegistered] = useState<string | null>(null)
 
@@ -113,10 +122,24 @@ export default function ReceptionPanel() {
   const [pendingPaymentToken, setPendingPaymentToken] = useState<number | null>(null)
   const [paymentMethod, setPaymentMethod] = useState<'online' | 'cash'>('cash')
 
-  // Vitals & Triage recording
-  const [vitals, setVitals] = useState<VitalsRecord[]>([
-    { token: 3, name: 'Anil Sharma', bp: '135/88', pulse: '78', spo2: '97', temp: '98.4', triage: 'amber', notes: 'Mild chest tightness on exertion', time: '09:15' },
-  ])
+  // Vitals & Triage recording (synced with Doctor portal)
+  const vitals: VitalsRecord[] = useMemo(
+    () =>
+      hms.appointments
+        .filter((a) => a.vitals)
+        .map((a) => ({
+          token: a.token,
+          name: a.name,
+          bp: a.vitals!.bp,
+          pulse: a.vitals!.pulse,
+          spo2: a.vitals!.spo2,
+          temp: a.vitals!.temp,
+          triage: a.vitals!.triage,
+          notes: a.vitals!.notes,
+          time: a.vitals!.time,
+        })),
+    [hms.appointments],
+  )
   const [vForm, setVForm] = useState({ token: '', bp: '', pulse: '', spo2: '', temp: '', triage: 'green' as VitalsRecord['triage'], notes: '' })
   const [vitalsMsg, setVitalsMsg] = useState<string | null>(null)
 
@@ -132,9 +155,7 @@ export default function ReceptionPanel() {
       setVitalsMsg('Please fill BP, Pulse, SpO2 and Temperature.')
       return
     }
-    const rec: VitalsRecord = {
-      token: target.token,
-      name: target.name,
+    saveVitalsInStore(target.token, {
       bp: vForm.bp,
       pulse: vForm.pulse,
       spo2: vForm.spo2,
@@ -142,9 +163,8 @@ export default function ReceptionPanel() {
       triage: vForm.triage,
       notes: vForm.notes,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    }
-    setVitals((prev) => [rec, ...prev])
-    setVitalsMsg(`Vitals recorded for ${target.name} (Token #${target.token}) — triage ${TRIAGE_LEVELS[rec.triage].label}.`)
+    })
+    setVitalsMsg(`Vitals recorded for ${target.name} (Token #${target.token}) — triage ${TRIAGE_LEVELS[vForm.triage].label}. Synced to Doctor portal.`)
     setVForm({ token: '', bp: '', pulse: '', spo2: '', temp: '', triage: 'green', notes: '' })
   }
 
@@ -162,16 +182,11 @@ export default function ReceptionPanel() {
   const nextToken = useMemo(() => Math.max(0, ...queue.map((q) => q.token)) + 2, [queue])
 
   const setStatus = (token: number, status: QueueStatus) => {
-    setQueue((prev) => prev.map((q) => (q.token === token ? { ...q, status } : q)))
+    updateAppointmentStatusInStore(token, status, 'reception')
   }
 
   const collectPayment = (token: number) => {
-    const patient = queue.find(q => q.token === token)
-    if (!patient) return
-
-    const method = paymentMethod
-    setQueue((prev) => prev.map((q) => (q.token === token ? { ...q, payment: 'paid', paymentMethod: method } : q)))
-    setInvoices((prev) => prev.map((inv) => (inv.token === token ? { ...inv, status: 'paid' as const, method: method === 'online' ? 'UPI' : 'Cash' } : inv)))
+    collectPaymentInStore(token, paymentMethod)
     setPendingPaymentToken(null)
     setPaymentMethod('cash')
   }
@@ -188,32 +203,16 @@ export default function ReceptionPanel() {
 
   const registerWalkIn = () => {
     if (!walkIn.name || !walkIn.phone) return
-    setQueue((prev) => [
-      ...prev,
-      {
-        token: nextToken,
-        name: walkIn.name,
-        age: Number(walkIn.age) || 30,
-        gender: walkIn.gender,
-        phone: `${walkIn.phone.slice(0, 2)}••• ••${walkIn.phone.slice(-2)}`,
-        dept: walkIn.dept,
-        doctor: walkIn.doctor,
-        fee: walkIn.doctor === 'Dr. Suman Nag' ? 500 : 300,
-        status: 'waiting',
-        payment: 'pending',
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      },
-    ])
-    setInvoices((prev) => [...prev, {
-      id: `INV-2026-${String(46 + prev.length - 5).padStart(3, '0')}`,
-      patient: walkIn.name,
-      token: nextToken,
-      items: 'OPD Consult',
-      amount: walkIn.doctor === 'Dr. Suman Nag' ? 500 : 300,
-      status: 'pending',
-      method: '—',
-    }])
-    setRegistered(`Token #${nextToken} issued to ${walkIn.name} · ${walkIn.doctor} · ${walkIn.dept}`)
+    const created = addAppointmentToStore({
+      name: walkIn.name,
+      age: Number(walkIn.age) || 30,
+      gender: walkIn.gender,
+      phone: walkIn.phone,
+      dept: walkIn.dept,
+      doctor: walkIn.doctor,
+      status: 'waiting',
+    })
+    setRegistered(`Token #${created.token} issued to ${created.name} · ${created.doctor} · ${created.dept} (Synced live to Queue & Doctor)`)
     setWalkIn({ name: '', age: '', gender: 'Male', phone: '', dept: 'General OPD', doctor: 'Dr. O.P. Nag' })
   }
 
@@ -540,12 +539,12 @@ export default function ReceptionPanel() {
                 </div>
                 <div className="flex items-center gap-2">
                   {cb.status === 'pending' && (
-                    <button onClick={() => setCallbacks((prev) => prev.map((c) => (c.id === cb.id ? { ...c, status: 'contacted' } : c)))} className="text-[11px] font-bold text-teal-700 bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-full hover:bg-teal-100 transition">
+                    <button onClick={() => updateCallbackStatusInStore(cb.id, 'contacted')} className="text-[11px] font-bold text-teal-700 bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-full hover:bg-teal-100 transition">
                       Mark Contacted
                     </button>
                   )}
                   {cb.status === 'contacted' && (
-                    <button onClick={() => setCallbacks((prev) => prev.map((c) => (c.id === cb.id ? { ...c, status: 'completed' } : c)))} className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-full hover:bg-blue-100 transition">
+                    <button onClick={() => updateCallbackStatusInStore(cb.id, 'completed')} className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-full hover:bg-blue-100 transition">
                       Complete
                     </button>
                   )}
@@ -586,7 +585,7 @@ export default function ReceptionPanel() {
                   <div className="flex items-center gap-3">
                     <span className="font-black text-slate-900">₹{inv.amount.toLocaleString('en-IN')}</span>
                     {inv.status === 'pending' ? (
-                      <button onClick={() => setInvoices((prev) => prev.map((i) => (i.id === inv.id ? { ...i, status: 'paid', method: 'Cash' } : i)))} className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full hover:bg-emerald-100 transition">
+                      <button onClick={() => collectPaymentInStore(inv.token, 'cash')} className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full hover:bg-emerald-100 transition">
                         Mark Paid
                       </button>
                     ) : (

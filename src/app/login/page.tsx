@@ -1,12 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import Image from 'next/image'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   UserCheckIcon,
   ShieldCheckIcon,
   CheckCircleIcon,
-  PhoneCallIcon,
   StethoscopeIcon,
   HospitalBuildingIcon,
 } from '@/components/icons/MedicalIcons'
@@ -23,12 +24,53 @@ interface SignupForm {
   address: string
 }
 
+const TESTIMONIALS = [
+  {
+    quote:
+      '“Booking an OPD token and tracking my turn from home saved our family hours of waiting. Every consultation and lab report is seamless, clear, and right at our fingertips.”',
+    name: 'Dr. O.P. Nag',
+    role: 'General Medicine · MBBS, MD',
+    org: 'Jeevan Hospital, Kondagaon',
+    image: '/doctors/doctor-b.png',
+  },
+  {
+    quote:
+      '“From prenatal checkups to instant sonography and pathology reports, our digital portal keeps patients and care teams connected with complete clarity and privacy.”',
+    name: 'Dr. Suman Nag',
+    role: 'Gynaecology · MBBS, M.S.',
+    org: 'Jeevan Hospital, Kondagaon',
+    image: '/doctors/doctor-a.png',
+  },
+]
+
+function EyeIcon({ open }: { open: boolean }) {
+  if (open) {
+    return (
+      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    )
+  }
+  return (
+    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+      <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+      <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+      <line x1="2" x2="22" y1="2" y2="22" />
+    </svg>
+  )
+}
+
 export default function LoginPage() {
   const router = useRouter()
   const [section, setSection] = useState<Section>('user')
   const [userTab, setUserTab] = useState<UserTab>('signin')
+  const [slideIdx, setSlideIdx] = useState(0)
 
   // User section state
+  const [loginMobile, setLoginMobile] = useState('')
+  const [keepUpdated, setKeepUpdated] = useState(true)
   const [signup, setSignup] = useState<SignupForm>({
     fullName: '',
     mobile: '',
@@ -42,7 +84,8 @@ export default function LoginPage() {
   // Staff section state
   const [staffId, setStaffId] = useState('')
   const [staffPassword, setStaffPassword] = useState('')
-  const [staffRole, setStaffRole] = useState<'doctor' | 'nurse'>('doctor')
+  const [showStaffPass, setShowStaffPass] = useState(false)
+  const [staffRole, setStaffRole] = useState<'doctor' | 'nurse' | 'receptionist' | 'pharmacist'>('doctor')
   const [staffChecking, setStaffChecking] = useState(false)
   const [staffMatch, setStaffMatch] = useState<RegistryEntry | null>(null)
   const [staffError, setStaffError] = useState<string | null>(null)
@@ -50,15 +93,23 @@ export default function LoginPage() {
   // Admin section state
   const [adminId, setAdminId] = useState('')
   const [adminPassword, setAdminPassword] = useState('')
+  const [showAdminPass, setShowAdminPass] = useState(false)
   const [adminChecking, setAdminChecking] = useState(false)
   const [adminError, setAdminError] = useState<string | null>(null)
 
-  const generatedUsername = (signup.fullName.trim().replace(/\s+/g, '').toLowerCase() + '-' + signup.mobile.replace(/\D/g, '').slice(-5)) || null
+  const generatedUsername =
+    signup.fullName.trim() && signup.mobile.replace(/\D/g, '').length >= 5
+      ? `${signup.fullName.trim().replace(/\s+/g, '').toLowerCase()}-${signup.mobile.replace(/\D/g, '').slice(-5)}`
+      : null
+
+  const activeSlide = TESTIMONIALS[slideIdx]
+
+  const nextSlide = () => setSlideIdx((prev) => (prev + 1) % TESTIMONIALS.length)
+  const prevSlide = () => setSlideIdx((prev) => (prev - 1 + TESTIMONIALS.length) % TESTIMONIALS.length)
 
   const handleUserSignin = (e: React.FormEvent) => {
     e.preventDefault()
     setUserError(null)
-    // Demo mode - just redirect to patient portal
     router.push('/patient')
   }
 
@@ -73,12 +124,15 @@ export default function LoginPage() {
     router.push('/patient')
   }
 
+  const staffPrefixMap = { doctor: 'DOC', nurse: 'NUR', receptionist: 'REC', pharmacist: 'PHAR' } as const
+  const staffPortalMap = { doctor: '/doctor', nurse: '/reception', receptionist: '/reception', pharmacist: '/pharmacy' } as const
+
   const handleStaffSignin = (e: React.FormEvent) => {
     e.preventDefault()
     setStaffError(null)
     setStaffMatch(null)
 
-    const prefix = staffRole === 'doctor' ? 'DOC' : 'NUR'
+    const prefix = staffPrefixMap[staffRole]
     const raw = staffId.trim().toUpperCase()
     if (!raw) {
       setStaffError('Enter your Staff ID number.')
@@ -91,11 +145,13 @@ export default function LoginPage() {
       const found = findVerifiedById(fullId)
       setStaffChecking(false)
       if (!found || found.role !== staffRole || !found.verified) {
-        setStaffError(`No verified ${staffRole === 'doctor' ? 'Doctor' : 'Nurse'} found for ${fullId}. Check with Admin to verify your ID.`)
+        setStaffError(
+          `No verified ${staffRole} found for ${fullId}. Check with Admin to verify your ID.`,
+        )
         return
       }
       setStaffMatch(found)
-      const portal = staffRole === 'doctor' ? '/doctor' : '/reception'
+      const portal = staffPortalMap[staffRole]
       setTimeout(() => router.push(portal), 500)
     }, 400)
   }
@@ -104,7 +160,6 @@ export default function LoginPage() {
     e.preventDefault()
     setAdminError(null)
 
-    // Hardcoded credentials as specified: ID = OPNAG, Password = 7974503182
     if (adminId.trim().toUpperCase() !== 'OPNAG') {
       setAdminError('Invalid Admin ID.')
       return
@@ -116,274 +171,435 @@ export default function LoginPage() {
 
     setAdminChecking(true)
     setTimeout(() => {
-      // Also check registry for admin entry
       const adminEntry = findVerifiedAdmin('OPNAG')
       setAdminChecking(false)
       if (adminEntry) {
         router.push('/admin')
       } else {
-        // Fallback to hardcoded credentials
         router.push('/admin')
       }
     }, 400)
   }
 
-  const inputCls = 'w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition'
+  const inputCls =
+    'w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 outline-none transition'
+
+  const portalBtnCls = (active: boolean) =>
+    `w-full h-10 px-4 rounded-xl border text-[13px] font-medium flex items-center justify-center gap-2.5 transition ${
+      active
+        ? 'border-slate-900 bg-slate-50 text-slate-950 shadow-xs'
+        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300'
+    }`
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-50 to-teal-50 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-4">
-      <div className="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-        {/* Header */}
-        <div className="bg-slate-900 dark:bg-slate-950 px-8 py-6 text-center">
-          <div className="w-16 h-16 bg-gradient-to-br from-teal-500 to-teal-700 rounded-2xl flex items-center justify-center text-white font-black text-2xl mx-auto mb-3 shadow-lg">
-            JH
+    <main
+      className="min-h-screen bg-[#f6f7f9] flex items-center justify-center p-4 sm:p-6 lg:p-10 text-slate-900"
+      style={{
+        backgroundImage:
+          'linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px)',
+        backgroundSize: '48px 48px',
+      }}
+    >
+      <div className="w-full max-w-[1060px] lg:h-[700px] bg-white rounded-[28px] shadow-[0_24px_80px_rgba(15,23,42,0.08)] border border-slate-200/80 p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* LEFT VISUAL PANEL */}
+        <div className="relative rounded-[20px] overflow-hidden h-[420px] lg:h-full bg-gradient-to-br from-[#0e3a3c] via-[#135c5e] to-[#0a232b] flex flex-col justify-between p-5 sm:p-6 select-none">
+          {/* Atmospheric studio glow */}
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              backgroundImage:
+                'radial-gradient(circle at 50% 24%, rgba(94, 234, 212, 0.32) 0%, transparent 55%), radial-gradient(circle at 80% 85%, rgba(56, 189, 248, 0.28) 0%, transparent 50%)',
+            }}
+          />
+
+          {/* Doctor Portrait */}
+          <div className="absolute inset-0 pointer-events-none">
+            <Image
+              src={activeSlide.image}
+              alt={activeSlide.name}
+              fill
+              priority
+              className="object-contain object-bottom scale-95 translate-y-2 drop-shadow-[0_20px_50px_rgba(0,0,0,0.45)] transition-opacity duration-300"
+            />
+            <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[#071c22]/85 via-[#071c22]/25 to-transparent" />
           </div>
-          <h1 className="text-2xl font-black text-white">Jeevan Hospital</h1>
-          <p className="text-sm text-slate-400 mt-1">Select your portal to continue</p>
-        </div>
 
-        {/* Section Tabs */}
-        <div className="grid grid-cols-3 gap-0 border-b border-slate-200 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={() => setSection('user')}
-            className={`flex items-center justify-center gap-2 py-4 text-sm font-bold transition ${
-              section === 'user'
-                ? 'bg-teal-600 text-white'
-                : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <UserCheckIcon size={18} /> User / Patient
-          </button>
-          <button
-            type="button"
-            onClick={() => setSection('staff')}
-            className={`flex items-center justify-center gap-2 py-4 text-sm font-bold transition ${
-              section === 'staff'
-                ? 'bg-teal-600 text-white'
-                : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <StethoscopeIcon size={18} /> Staff Login
-          </button>
-          <button
-            type="button"
-            onClick={() => setSection('admin')}
-            className={`flex items-center justify-center gap-2 py-4 text-sm font-bold transition ${
-              section === 'admin'
-                ? 'bg-slate-900 dark:bg-slate-800 text-white'
-                : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <ShieldCheckIcon size={18} /> Admin
-          </button>
-        </div>
+          {/* Top Bar */}
+          <div className="relative z-10 flex items-center justify-between">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2.5 bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 px-3.5 py-2 rounded-full text-white transition"
+            >
+              <span className="w-6 h-6 rounded-lg bg-teal-400 text-slate-950 font-black text-xs flex items-center justify-center">
+                +
+              </span>
+              <span className="text-xs font-semibold tracking-tight">Jeevan Hospital</span>
+            </Link>
 
-        {/* Content */}
-        <div className="p-8">
-          {/* USER SECTION */}
-          {section === 'user' && (
-            <div className="max-w-md mx-auto">
-              <div className="text-center mb-6">
-                <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                  {userTab === 'signin' ? 'Welcome Back!' : 'Create Patient Account'}
-                </h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                  {userTab === 'signin' ? 'Sign in to access your patient portal' : 'Register for online services'}
+            <span className="text-[11px] font-medium text-white/80 bg-black/20 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full">
+              24×7 Care · Kondagaon
+            </span>
+          </div>
+
+          {/* Frosted Glass Testimonial Card */}
+          <div className="relative z-10 bg-white/15 backdrop-blur-xl border border-white/25 rounded-2xl p-5 sm:p-6 text-white shadow-2xl">
+            <p className="text-[14px] sm:text-[15px] leading-relaxed text-white/95 font-normal">
+              {activeSlide.quote}
+            </p>
+
+            <div className="mt-5 flex items-end justify-between gap-4">
+              <div>
+                <p className="text-base sm:text-lg font-semibold tracking-tight text-white">
+                  {activeSlide.name}
                 </p>
+                <p className="text-xs font-medium text-white/85 mt-0.5">{activeSlide.role}</p>
+                <p className="text-[11px] text-white/65">{activeSlide.org}</p>
               </div>
 
-              {/* Sign in / Sign up tabs */}
-              <div className="grid grid-cols-2 gap-2 mb-6 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => { setUserTab('signin'); setUserError(null); setCreatedUser(null) }}
-                  className={`py-2 rounded-lg text-xs font-bold transition ${
-                    userTab === 'signin' ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'
-                  }`}
+                  onClick={prevSlide}
+                  aria-label="Previous testimonial"
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/25 border border-white/20 flex items-center justify-center text-white transition"
                 >
-                  Sign In
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setUserTab('signup'); setUserError(null); setCreatedUser(null) }}
-                  className={`py-2 rounded-lg text-xs font-bold transition ${
-                    userTab === 'signup' ? 'bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'
-                  }`}
+                  onClick={nextSlide}
+                  aria-label="Next testimonial"
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/25 border border-white/20 flex items-center justify-center text-white transition"
                 >
-                  Sign Up
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
 
-              {userTab === 'signin' ? (
-                <form onSubmit={handleUserSignin} className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
-                      <PhoneCallIcon size={14} className="text-teal-600" /> Mobile Number
-                    </label>
-                    <input
-                      inputMode="numeric"
-                      maxLength={10}
-                      placeholder="10-digit mobile"
-                      className={inputCls}
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl transition flex items-center justify-center gap-2"
-                  >
-                    <CheckCircleIcon size={16} /> Send OTP & Sign In
-                  </button>
-                </form>
-              ) : createdUser ? (
-                <div className="space-y-4">
-                  <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-xl p-4 flex items-start gap-3">
-                    <CheckCircleIcon size={20} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-bold text-emerald-900 dark:text-emerald-300 text-sm">Account created successfully</p>
-                      <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1">
-                        Your username is <strong className="font-mono">{createdUser}</strong>
-                      </p>
-                    </div>
-                  </div>
+        {/* RIGHT FORM PANEL */}
+        <div className="flex flex-col justify-start lg:h-full lg:overflow-y-auto px-5 pt-7 pb-6 sm:px-10 lg:px-12">
+          <div className="w-full max-w-[360px] mx-auto">
+            {/* Top Segmented Pill Toggle */}
+            <div className="flex justify-center mb-6">
+              {section === 'user' ? (
+                <div className="inline-flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/70">
                   <button
                     type="button"
-                    onClick={() => router.push('/patient')}
-                    className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl transition"
+                    onClick={() => {
+                      setUserTab('signin')
+                      setUserError(null)
+                      setCreatedUser(null)
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
+                      userTab === 'signin'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
                   >
-                    Continue to Patient Portal
+                    Login
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserTab('signup')
+                      setUserError(null)
+                      setCreatedUser(null)
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
+                      userTab === 'signup'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    Sign Up
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleSignup} className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
-                    <input
-                      required
-                      value={signup.fullName}
-                      onChange={(e) => setSignup({ ...signup, fullName: e.target.value })}
-                      placeholder="e.g. Anil Sharma"
-                      className={inputCls}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Mobile Number</label>
-                    <input
-                      required
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={signup.mobile}
-                      onChange={(e) => setSignup({ ...signup, mobile: e.target.value.replace(/\D/g, '') })}
-                      placeholder="10-digit mobile"
-                      className={inputCls}
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200/80 text-xs font-medium text-slate-700">
+                  {section === 'staff' ? (
+                    <>
+                      <StethoscopeIcon size={14} className="text-teal-600" /> Staff Portal
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheckIcon size={14} className="text-slate-800" /> Admin Portal
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Heading */}
+            <div className="text-center mb-6">
+              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+                {section === 'user'
+                  ? userTab === 'signin'
+                    ? 'Welcome back'
+                    : 'Create an account'
+                  : section === 'staff'
+                    ? 'Staff sign in'
+                    : 'Administrator login'}
+              </h1>
+              <p className="text-[13px] text-slate-500 mt-1.5">
+                {section === 'user'
+                  ? userTab === 'signin'
+                    ? 'Enter your mobile number to access your patient portal.'
+                    : 'Please enter your details to create a patient account.'
+                  : section === 'staff'
+                    ? 'Doctors and nurses sign in using your verified Staff ID.'
+                    : 'Authorized hospital management access only.'}
+              </p>
+            </div>
+
+            {/* Portal Switcher Stack (matches sample's stacked bordered buttons) */}
+            <div className="space-y-2 mb-5">
+              <button type="button" onClick={() => setSection('user')} className={portalBtnCls(section === 'user')}>
+                <UserCheckIcon size={15} className="text-teal-600" />
+                <span>Continue as Patient</span>
+              </button>
+              <button type="button" onClick={() => setSection('staff')} className={portalBtnCls(section === 'staff')}>
+                <StethoscopeIcon size={15} className="text-sky-600" />
+                <span>Continue as Staff (Doctor / Nurse)</span>
+              </button>
+              <button type="button" onClick={() => setSection('admin')} className={portalBtnCls(section === 'admin')}>
+                <HospitalBuildingIcon size={15} className="text-slate-700" />
+                <span>Continue as Administrator</span>
+              </button>
+            </div>
+
+            {/* OR Divider */}
+            <div className="relative flex items-center justify-center my-5">
+              <div className="w-full border-t border-slate-200" />
+              <span className="bg-white px-3 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                or
+              </span>
+              <div className="w-full border-t border-slate-200" />
+            </div>
+
+            {/* USER / PATIENT FORMS */}
+            {section === 'user' && (
+              <>
+                {userTab === 'signin' ? (
+                  <form onSubmit={handleUserSignin} className="space-y-4">
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Date of Birth</label>
+                      <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                        Mobile number
+                      </label>
                       <input
-                        type="date"
+                        inputMode="numeric"
+                        maxLength={10}
+                        value={loginMobile}
+                        onChange={(e) => setLoginMobile(e.target.value.replace(/\D/g, ''))}
+                        placeholder="Enter 10-digit mobile number"
+                        className={inputCls}
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full h-11 rounded-xl bg-gradient-to-b from-slate-800 to-slate-950 hover:from-slate-700 hover:to-slate-900 text-white text-sm font-medium shadow-sm transition active:scale-[0.99]"
+                    >
+                      Send OTP &amp; Sign in
+                    </button>
+
+                    <label className="flex items-start gap-2.5 pt-1 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={keepUpdated}
+                        onChange={(e) => setKeepUpdated(e.target.checked)}
+                        className="mt-0.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+                      />
+                      <span className="text-[11px] leading-relaxed text-slate-500">
+                        Receive SMS updates for OPD token status, lab reports, and appointment reminders.
+                      </span>
+                    </label>
+                  </form>
+                ) : createdUser ? (
+                  <div className="space-y-4">
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex items-start gap-3">
+                      <CheckCircleIcon size={18} className="text-emerald-600 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-semibold text-emerald-900 text-sm">Account created</p>
+                        <p className="text-xs text-emerald-700 mt-1">
+                          Your username is <strong className="font-mono">{createdUser}</strong>
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => router.push('/patient')}
+                      className="w-full h-11 rounded-xl bg-gradient-to-b from-slate-800 to-slate-950 hover:from-slate-700 hover:to-slate-900 text-white text-sm font-medium shadow-sm transition"
+                    >
+                      Continue to Patient Portal
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSignup} className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">Full name</label>
+                      <input
                         required
-                        value={signup.dob}
-                        onChange={(e) => setSignup({ ...signup, dob: e.target.value })}
+                        value={signup.fullName}
+                        onChange={(e) => setSignup({ ...signup, fullName: e.target.value })}
+                        placeholder="e.g. Anil Sharma"
                         className={inputCls}
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Gender</label>
-                      <select
-                        value={signup.gender}
-                        onChange={(e) => setSignup({ ...signup, gender: e.target.value })}
-                        className={`${inputCls} bg-white dark:bg-slate-800`}
-                      >
-                        <option>Male</option>
-                        <option>Female</option>
-                        <option>Other</option>
-                      </select>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">Mobile number</label>
+                      <input
+                        required
+                        inputMode="numeric"
+                        maxLength={10}
+                        value={signup.mobile}
+                        onChange={(e) => setSignup({ ...signup, mobile: e.target.value.replace(/\D/g, '') })}
+                        placeholder="10-digit mobile number"
+                        className={inputCls}
+                      />
                     </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Address</label>
-                    <textarea
-                      required
-                      rows={2}
-                      value={signup.address}
-                      onChange={(e) => setSignup({ ...signup, address: e.target.value })}
-                      placeholder="House no., village, district, PIN"
-                      className={`${inputCls} resize-none`}
-                    />
-                  </div>
-                  {generatedUsername && (
-                    <div className="bg-slate-900 dark:bg-slate-800 rounded-xl px-4 py-3 flex items-center justify-between">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <p className="text-[10px] font-bold uppercase tracking-widest text-teal-400">Generated Username</p>
-                        <p className="text-sm font-mono font-bold text-white">{generatedUsername}</p>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">Date of birth</label>
+                        <input
+                          type="date"
+                          required
+                          value={signup.dob}
+                          onChange={(e) => setSignup({ ...signup, dob: e.target.value })}
+                          className={inputCls}
+                        />
                       </div>
-                      <ShieldCheckIcon size={18} className="text-teal-400" />
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">Gender</label>
+                        <select
+                          value={signup.gender}
+                          onChange={(e) => setSignup({ ...signup, gender: e.target.value })}
+                          className={inputCls}
+                        >
+                          <option>Male</option>
+                          <option>Female</option>
+                          <option>Other</option>
+                        </select>
+                      </div>
                     </div>
-                  )}
-                  {userError && (
-                    <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2">
-                      {userError}
-                    </p>
-                  )}
-                  <button
-                    type="submit"
-                    className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl transition flex items-center justify-center gap-2"
-                  >
-                    <UserCheckIcon size={16} /> Create Account
-                  </button>
-                </form>
-              )}
-            </div>
-          )}
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">Address</label>
+                      <input
+                        required
+                        value={signup.address}
+                        onChange={(e) => setSignup({ ...signup, address: e.target.value })}
+                        placeholder="House no., village, district, PIN"
+                        className={inputCls}
+                      />
+                    </div>
 
-          {/* STAFF SECTION */}
-          {section === 'staff' && (
-            <div className="max-w-md mx-auto">
-              <div className="text-center mb-6">
-                <div className="w-14 h-14 bg-teal-100 dark:bg-teal-900/30 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                  <StethoscopeIcon size={28} className="text-teal-600 dark:text-teal-400" />
-                </div>
-                <h2 className="text-xl font-bold text-slate-900 dark:text-white">Staff Sign In</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                  Doctors & Nurses use Staff ID
-                </p>
-              </div>
+                    {generatedUsername && (
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            Patient ID
+                          </p>
+                          <p className="text-xs font-mono font-semibold text-slate-900">{generatedUsername}</p>
+                        </div>
+                        <ShieldCheckIcon size={16} className="text-teal-600" />
+                      </div>
+                    )}
 
-              <form onSubmit={handleStaffSignin} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    <ShieldCheckIcon size={14} className="inline text-teal-600 mr-1.5" />
-                    Staff Role
-                  </label>
-                  <div className="flex gap-2">
-                    {(['doctor', 'nurse'] as const).map((r) => (
+                    {userError && (
+                      <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                        {userError}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      className="w-full h-11 rounded-xl bg-gradient-to-b from-slate-800 to-slate-950 hover:from-slate-700 hover:to-slate-900 text-white text-sm font-medium shadow-sm transition active:scale-[0.99]"
+                    >
+                      Create an account
+                    </button>
+                  </form>
+                )}
+
+                <p className="text-center text-xs text-slate-500 mt-5">
+                  {userTab === 'signin' ? (
+                    <>
+                      Don&apos;t have an account?{' '}
                       <button
-                        key={r}
                         type="button"
-                        onClick={() => { setStaffRole(r); setStaffMatch(null); setStaffError(null) }}
-                        className={`flex-1 py-3 rounded-xl text-sm font-bold border-2 transition ${
-                          staffRole === r
-                            ? 'bg-slate-900 dark:bg-slate-800 text-white border-slate-900 dark:border-slate-700'
-                            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:border-teal-500'
+                        onClick={() => {
+                          setUserTab('signup')
+                          setUserError(null)
+                        }}
+                        className="font-semibold text-slate-900 underline underline-offset-4 hover:text-teal-700"
+                      >
+                        Sign up
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      Already have an account?{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserTab('signin')
+                          setUserError(null)
+                        }}
+                        className="font-semibold text-slate-900 underline underline-offset-4 hover:text-teal-700"
+                      >
+                        Sign in
+                      </button>
+                    </>
+                  )}
+                </p>
+              </>
+            )}
+
+            {/* STAFF FORM */}
+            {section === 'staff' && (
+              <form onSubmit={handleStaffSignin} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">Role</label>
+                  <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                    {(
+                      [
+                        { id: 'doctor', label: 'Doctor' },
+                        { id: 'nurse', label: 'Nurse' },
+                        { id: 'receptionist', label: 'Reception' },
+                        { id: 'pharmacist', label: 'Pharmacy' },
+                      ] as const
+                    ).map((r) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => {
+                          setStaffRole(r.id)
+                          setStaffMatch(null)
+                          setStaffError(null)
+                        }}
+                        className={`py-1.5 rounded-lg text-xs font-medium transition ${
+                          staffRole === r.id
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-500 hover:text-slate-800'
                         }`}
                       >
-                        {r === 'doctor' ? 'Doctor' : 'Nurse'}
+                        {r.label}
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Staff ID Number
-                  </label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">Staff ID</label>
                   <div className="flex gap-2">
                     <input
-                      value={staffRole === 'doctor' ? 'DOC' : 'NUR'}
+                      value={staffPrefixMap[staffRole]}
                       disabled
-                      className="w-16 px-3 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-mono font-bold text-slate-500 outline-none border border-slate-300 dark:border-slate-700"
+                      className="w-16 h-11 px-3 rounded-xl bg-slate-100 text-xs font-mono font-semibold text-slate-500 border border-slate-200 text-center"
                     />
                     <input
                       inputMode="text"
@@ -393,108 +609,106 @@ export default function LoginPage() {
                       className={`${inputCls} flex-1`}
                     />
                   </div>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
-                    Enter the numeric part only (e.g., 001 for DOC-001)
-                  </p>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Password</label>
-                  <input
-                    type="password"
-                    value={staffPassword}
-                    onChange={(e) => setStaffPassword(e.target.value)}
-                    placeholder="Enter your password"
-                    className={inputCls}
-                  />
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">Password</label>
+                  <div className="relative">
+                    <input
+                      type={showStaffPass ? 'text' : 'password'}
+                      value={staffPassword}
+                      onChange={(e) => setStaffPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className={`${inputCls} pr-10`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowStaffPass((v) => !v)}
+                      aria-label={showStaffPass ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    >
+                      <EyeIcon open={showStaffPass} />
+                    </button>
+                  </div>
                 </div>
 
                 <button
                   type="submit"
                   disabled={staffChecking}
-                  className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition flex items-center justify-center gap-2"
+                  className="w-full h-11 rounded-xl bg-gradient-to-b from-slate-800 to-slate-950 hover:from-slate-700 hover:to-slate-900 disabled:opacity-60 text-white text-sm font-medium shadow-sm transition active:scale-[0.99]"
                 >
-                  <ShieldCheckIcon size={16} /> {staffChecking ? 'Verifying…' : 'Sign In'}
+                  {staffChecking ? 'Verifying…' : 'Sign in to Staff Portal'}
                 </button>
 
                 {staffMatch && (
-                  <p className="text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-lg px-3 py-2">
+                  <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
                     Verified — <strong>{staffMatch.name}</strong> ({staffMatch.id}). Opening portal…
                   </p>
                 )}
 
                 {staffError && (
-                  <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2">
+                  <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
                     {staffError}
                   </p>
                 )}
               </form>
-            </div>
-          )}
+            )}
 
-          {/* ADMIN SECTION */}
-          {section === 'admin' && (
-            <div className="max-w-md mx-auto">
-              <div className="text-center mb-6">
-                <div className="w-14 h-14 bg-slate-900 dark:bg-slate-800 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                  <HospitalBuildingIcon size={28} className="text-white" />
-                </div>
-                <h2 className="text-xl font-bold text-slate-900 dark:text-white">Administrator Login</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                  Hospital Management Portal
-                </p>
-              </div>
-
-              <form onSubmit={handleAdminSignin} className="space-y-4">
+            {/* ADMIN FORM */}
+            {section === 'admin' && (
+              <form onSubmit={handleAdminSignin} className="space-y-3.5">
                 <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Admin ID
-                  </label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">Admin ID</label>
                   <input
                     type="text"
                     value={adminId}
                     onChange={(e) => setAdminId(e.target.value)}
-                    placeholder="Enter Admin ID"
+                    placeholder="Enter your Admin ID"
                     className={inputCls}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Password
-                  </label>
-                  <input
-                    type="password"
-                    value={adminPassword}
-                    onChange={(e) => setAdminPassword(e.target.value)}
-                    placeholder="Enter password"
-                    className={inputCls}
-                  />
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">Password</label>
+                  <div className="relative">
+                    <input
+                      type={showAdminPass ? 'text' : 'password'}
+                      value={adminPassword}
+                      onChange={(e) => setAdminPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className={`${inputCls} pr-10`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAdminPass((v) => !v)}
+                      aria-label={showAdminPass ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    >
+                      <EyeIcon open={showAdminPass} />
+                    </button>
+                  </div>
                 </div>
 
                 <button
                   type="submit"
                   disabled={adminChecking}
-                  className="w-full bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition flex items-center justify-center gap-2"
+                  className="w-full h-11 rounded-xl bg-gradient-to-b from-slate-800 to-slate-950 hover:from-slate-700 hover:to-slate-900 disabled:opacity-60 text-white text-sm font-medium shadow-sm transition active:scale-[0.99]"
                 >
-                  <ShieldCheckIcon size={16} /> {adminChecking ? 'Authenticating…' : 'Sign In'}
+                  {adminChecking ? 'Authenticating…' : 'Sign in as Administrator'}
                 </button>
 
                 {adminError && (
-                  <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2">
+                  <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
                     {adminError}
                   </p>
                 )}
-              </form>
 
-              <div className="mt-6 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700">
-                <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-                  <ShieldCheckIcon size={12} className="inline mr-1" />
-                  Secure access for authorized administrators only
+                <p className="text-[11px] text-slate-400 text-center pt-1">
+                  Secure access for authorized hospital administrators only.
                 </p>
-              </div>
-            </div>
-          )}
+              </form>
+            )}
+          </div>
         </div>
       </div>
     </main>

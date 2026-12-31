@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTransition } from 'react'
 import { useTranslation } from '@/lib/i18n'
 import { submitCallbackRequest } from '@/app/actions/booking'
+import { addCallbackToStore } from '@/lib/hms-store'
 import { PhoneCallIcon, Clock24Icon, ShieldCheckIcon } from '@/components/icons/MedicalIcons'
 
 export default function CallbackRequest() {
@@ -18,10 +19,14 @@ export default function CallbackRequest() {
     setError(null)
 
     const data = new FormData(e.currentTarget)
+    const name = String(data.get('name') || 'Visitor')
+    const phone = String(data.get('phone') || '')
+    const reason = String(data.get('message') || data.get('reason') || 'Callback enquiry')
 
     startTransition(async () => {
       const res = await submitCallbackRequest(data)
       if (res.ok) {
+        addCallbackToStore({ name, phone, reason })
         setStatus('success')
       } else {
         setStatus('error')

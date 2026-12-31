@@ -1,7 +1,11 @@
 'use client'
+/* eslint-disable react-hooks/set-state-in-effect */
 
 import { useEffect, useMemo, useState } from 'react'
+import Image from 'next/image'
 import StaffShell, { StatCard } from '@/components/StaffShell'
+import AdminAnalyticsDashboard from '@/components/AdminAnalyticsDashboard'
+import { useHmsState } from '@/lib/hms-store'
 import {
   UserCheckIcon,
   ShieldCheckIcon,
@@ -101,12 +105,14 @@ const auditSample = [
 ]
 
 export default function AdminPanel() {
+  const hms = useHmsState()
   const [tab, setTab] = useState('analytics')
   const [admissionFilter, setAdmissionFilter] = useState<'day' | 'week' | 'month' | 'all'>('all')
   const [admissionSort, setAdmissionSort] = useState<'date' | 'status' | 'name'>('date')
 
   // Resolve "now" only in the browser so the prerender never calls new Date().
   const [now, setNow] = useState<Date | null>(null)
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     setNow(new Date())
   }, [])
@@ -132,10 +138,12 @@ export default function AdminPanel() {
   const [galleryFile, setGalleryFile] = useState<File | null>(null)
   const [galleryCaption, setGalleryCaption] = useState('')
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     setRegistry(getRegistry())
   }, [])
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     const saved = localStorage.getItem('jeevan_gallery')
     if (saved) {
@@ -276,60 +284,7 @@ export default function AdminPanel() {
       activeTab={tab}
       onTabChange={setTab}
     >
-      {tab === 'analytics' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-            <StatCard label="OPD Today" value="28" accent="teal" />
-            <StatCard label="New Patients" value="6" />
-            <StatCard label="Pending Callbacks" value="3" accent="blue" />
-            <StatCard label="Diagnostic Orders" value="11" />
-            <StatCard label="Avg Wait" value="18m" />
-            <StatCard label="Revenue Today" value="₹18,400" accent="red" />
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white border border-slate-200 rounded-2xl p-5">
-              <h3 className="font-bold text-slate-900 mb-4">Department Breakdown (Today)</h3>
-              <div className="space-y-3">
-                {[
-                  { dept: 'Cardiology', count: 9, pct: 60 },
-                  { dept: 'Diabetes', count: 7, pct: 47 },
-                  { dept: 'Orthopedics', count: 5, pct: 33 },
-                  { dept: 'Asthma', count: 4, pct: 27 },
-                  { dept: 'General / Other', count: 3, pct: 20 },
-                ].map((r) => (
-                  <div key={r.dept}>
-                    <div className="flex items-center justify-between text-sm mb-1">
-                      <span className="text-slate-700 font-medium">{r.dept}</span>
-                      <span className="text-slate-500 text-xs">{r.count} patients</span>
-                    </div>
-                    <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                      <div className="h-full bg-teal-500" style={{ width: `${r.pct}%` }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-2xl p-5">
-              <h3 className="font-bold text-slate-900 mb-4">Revenue Summary</h3>
-              <div className="grid grid-cols-2 gap-4">
-                {[
-                  { label: 'Consultations', value: '₹8,400' },
-                  { label: 'Diagnostics', value: '₹5,200' },
-                  { label: 'Pharmacy', value: '₹1,200' },
-                  { label: 'Pending', value: '₹3,600' },
-                ].map((r) => (
-                  <div key={r.label} className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                    <p className="text-xs text-slate-500">{r.label}</p>
-                    <p className="text-xl font-black text-slate-900 mt-1">{r.value}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {tab === 'analytics' && <AdminAnalyticsDashboard onOpenTab={setTab} />}
 
       {tab === 'admissions' && (
         <div className="space-y-6">
@@ -523,7 +478,7 @@ export default function AdminPanel() {
               ) : (
                 galleryImages.slice(-12).reverse().map((img, idx) => (
                   <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border border-slate-200">
-                    <img src={img.url} alt={img.caption} className="w-full h-full object-cover" />
+                    <Image src={img.url} alt={img.caption} fill className="object-cover" />
                     {img.caption && (
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-3 py-2">
                         <p className="text-xs text-white">{img.caption}</p>
@@ -668,9 +623,9 @@ export default function AdminPanel() {
                 <div>
                   <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Photo (optional)</label>
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+                    <div className="relative w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
                       {regPhoto ? (
-                        <img src={regPhoto} alt="preview" className="w-full h-full object-cover" />
+                        <Image src={regPhoto} alt="preview" fill className="object-cover" />
                       ) : (
                         <span className="text-xs font-bold text-slate-400">{initialsOf(regName || 'AB')}</span>
                       )}
@@ -733,9 +688,9 @@ export default function AdminPanel() {
                 ) : (
                   visibleRegistry.map((e) => (
                     <div key={e.id} className="px-5 py-3.5 flex items-center gap-4 hover:bg-slate-50">
-                      <div className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+                      <div className="relative w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
                         {e.photo ? (
-                          <img src={e.photo} alt={e.name} className="w-full h-full object-cover" />
+                          <Image src={e.photo} alt={e.name} fill className="object-cover" />
                         ) : (
                           <span className="text-xs font-black text-slate-500">{initialsOf(e.name)}</span>
                         )}
@@ -798,7 +753,7 @@ export default function AdminPanel() {
             </div>
           </div>
           <div className="divide-y divide-slate-100">
-            {auditSample.map((a) => (
+            {(hms.auditLogs.length > 0 ? hms.auditLogs : auditSample).map((a) => (
               <div key={a.record + a.ts} className="px-5 py-3 flex items-center justify-between text-sm">
                 <div className="flex items-center gap-3">
                   <span className="text-xs text-slate-400 w-32 shrink-0">{a.ts}</span>

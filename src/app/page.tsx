@@ -1,6 +1,7 @@
 import Header from '@/components/Header'
 import HeroSection from '@/components/HeroSection'
 import DepartmentsGrid from '@/components/DepartmentsGrid'
+import AppointmentSection from '@/components/AppointmentSection'
 import DoctorsSection from '@/components/DoctorsSection'
 import GallerySection from '@/components/GallerySection'
 import ServicesSection from '@/components/ServicesSection'
@@ -17,6 +18,7 @@ export default function Home() {
       <HeroSection />
       <DepartmentsGrid />
       <DoctorsSection />
+      <AppointmentSection />
       <GallerySection />
       <ServicesSection />
       <NetworkSection />

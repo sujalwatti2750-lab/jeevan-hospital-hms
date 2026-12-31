@@ -3,6 +3,12 @@
 import { useMemo, useState } from 'react'
 import StaffShell, { StatCard } from '@/components/StaffShell'
 import {
+  useHmsState,
+  verifyFormFInStore,
+  updateLabOrderStatusInStore,
+  publishLabReportInStore,
+} from '@/lib/hms-store'
+import {
   FolderIcon,
   AlertTriangleIcon,
   CheckCircleIcon,
@@ -114,9 +120,10 @@ const INITIAL_REPORTS: PublishedReport[] = [
 ]
 
 export default function LabPanel() {
+  const hms = useHmsState()
   const [tab, setTab] = useState('orders')
-  const [orders, setOrders] = useState<LabOrder[]>(INITIAL_LAB_ORDERS)
-  const [reports, setReports] = useState<PublishedReport[]>(INITIAL_REPORTS)
+  const orders: LabOrder[] = hms.labOrders
+  const reports: PublishedReport[] = hms.labReports
 
   // Form F Verification state
   const [formFTargetId, setFormFTargetId] = useState<string>('LAB-2026-082')
@@ -138,31 +145,16 @@ export default function LabPanel() {
 
   const verifyFormF = () => {
     if (!formFRef || !declarationAccepted) return
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === formFTargetId ? { ...o, formFVerified: true, formFRef, status: 'processing' } : o
-      )
-    )
+    verifyFormFInStore(formFTargetId, formFRef)
     setVerifyingNotice(`Form F (${formFRef}) verified successfully for ${formFTargetId}. Sonography processing unlocked & audit log written.`)
   }
 
   const markProcessing = (id: string) => {
-    setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: 'processing' } : o)))
+    updateLabOrderStatusInStore(id, 'processing')
   }
 
   const publishReport = (order: LabOrder) => {
-    const newRep: PublishedReport = {
-      id: `REP-${Math.floor(100 + Math.random() * 900)}`,
-      orderId: order.id,
-      patientName: order.patientName,
-      serviceName: order.serviceName,
-      category: order.category,
-      verifiedBy: 'Dr. A. Minj (Chief Pathologist)',
-      publishDate: new Date().toLocaleString('en-IN'),
-      downloadUrl: '#',
-    }
-    setReports((prev) => [newRep, ...prev])
-    setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: 'completed' } : o)))
+    publishLabReportInStore(order.id, 'Dr. A. Minj (Chief Pathologist)', labFindings)
     setPublishingOrderId(null)
     setLabFindings('')
   }

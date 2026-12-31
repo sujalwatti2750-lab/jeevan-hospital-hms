@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { bookAppointment } from '@/app/actions/booking'
+import { addAppointmentToStore } from '@/lib/hms-store'
 
 const departments = [
   { code: 'ASTHMA', label: 'Asthma Care' },
@@ -35,10 +36,30 @@ export default function ConsultationForm() {
     setToken(null)
 
     const data = new FormData(e.currentTarget)
+    const deptCode = String(data.get('departmentCode') || '')
+    const deptLabel = departments.find((d) => d.code === deptCode)?.label || deptCode || 'General OPD'
+    const doctorName = String(data.get('doctorName') || 'Dr. O.P. Nag')
+    const patientName = String(data.get('patientName') || 'Patient')
+    const patientPhone = String(data.get('patientPhone') || '')
+    const patientAge = Number(data.get('patientAge') || 30)
+    const patientGender = String(data.get('patientGender') || 'Male')
+    const date = String(data.get('date') || today)
+    const reason = String(data.get('reason') || '')
+
     startTransition(async () => {
       const res = await bookAppointment(data)
       if (res.ok) {
-        setToken(res.tokenNumber)
+        const saved = addAppointmentToStore({
+          name: patientName,
+          age: patientAge,
+          gender: patientGender,
+          phone: patientPhone,
+          dept: deptLabel,
+          doctor: doctorName || 'Dr. O.P. Nag',
+          date,
+          reason,
+        })
+        setToken(saved.token)
         setDemo(res.appointmentId.startsWith('demo-'))
       } else {
         setError(res.error)

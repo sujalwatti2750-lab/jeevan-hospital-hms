@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import StaffShell, { StatCard } from '@/components/StaffShell'
+import { useHmsState, addAppointmentToStore } from '@/lib/hms-store'
 import {
   CalendarIcon,
   ClipboardIcon,
@@ -137,11 +138,24 @@ const INVOICES: PatientInvoice[] = [
 ]
 
 export default function PatientPortal() {
+  const hms = useHmsState()
   const [tab, setTab] = useState('appointments')
   const [payingInvoice, setPayingInvoice] = useState<string | null>(null)
   const [paidInvoiceId, setPaidInvoiceId] = useState<string | null>(null)
   const [invoicList, setInvoicList] = useState(INVOICES)
-  const [apptList, setApptList] = useState<PatientAppointment[]>(APPTS)
+  const [localAppts, setLocalAppts] = useState<PatientAppointment[]>(APPTS)
+  const apptList = useMemo(() => {
+    const liveAppts: PatientAppointment[] = hms.appointments.map((a) => ({
+      id: a.id,
+      doctor: a.doctor,
+      dept: a.dept,
+      date: a.date,
+      time: a.time,
+      token: `Token #${a.token}`,
+      status: a.status === 'completed' ? 'completed' : a.status === 'no_show' ? 'cancelled' : 'upcoming',
+    }))
+    return [...liveAppts, ...localAppts]
+  }, [hms.appointments, localAppts])
   const [showBooking, setShowBooking] = useState(false)
   const [booking, setBooking] = useState({ doctor: 'Dr. Suman Nag', dept: 'Cardiology', date: '', time: '10:30 AM', reason: '' })
   const [bookingMsg, setBookingMsg] = useState<string | null>(null)
@@ -160,7 +174,8 @@ export default function PatientPortal() {
       token: `TCK-${String(1100 + apptList.length)}`,
       status: 'upcoming',
     }
-    setApptList((prev) => [appt, ...prev])
+    const created = addAppointmentToStore({ name: 'Anil Sharma', age: 42, gender: 'Male', phone: '9876543218', dept: booking.dept, doctor: booking.doctor, date: booking.date, reason: booking.reason })
+    appt.token = `Token #${created.token}`
     setBookingMsg(`Appointment booked with ${booking.doctor} on ${appt.date} at ${booking.time}. Your token is ${appt.token}.`)
     setBooking({ doctor: 'Dr. Suman Nag', dept: 'Cardiology', date: '', time: '10:30 AM', reason: '' })
     setShowBooking(false)
@@ -390,7 +405,7 @@ export default function PatientPortal() {
                   <div className="flex items-center gap-2">
                     {a.status === 'upcoming' && (
                       <button
-                        onClick={() => setApptList((prev) => prev.map((x) => (x.id === a.id ? { ...x, status: 'cancelled' } : x)))}
+                        onClick={() => setLocalAppts((prev) => prev.map((x) => (x.id === a.id ? { ...x, status: 'cancelled' } : x)))}
                         className="text-[11px] font-bold text-slate-500 hover:text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg transition"
                       >
                         Cancel

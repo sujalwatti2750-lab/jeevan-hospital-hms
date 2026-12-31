@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshCwIcon } from '@/components/icons/MedicalIcons'
 import { createBrowserClient } from '@supabase/ssr'
+import { useHmsState } from '@/lib/hms-store'
 
 interface QueueRow {
   tokenNumber: number
@@ -34,6 +35,7 @@ export default function QueueBoard() {
     process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   )
 
+  const hms = useHmsState()
   const [rows, setRows] = useState<QueueRow[]>(() => (configured ? [] : DEMO_SEED))
   const [source, setSource] = useState<'supabase' | 'demo'>(configured ? 'supabase' : 'demo')
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
@@ -110,22 +112,23 @@ export default function QueueBoard() {
       }
     }
 
-    // Demo mode: advance the queue so the board visibly moves
-    const demoRef = setInterval(() => {
-      setRows((prev) => {
-        if (prev.length === 0) return DEMO_SEED
-        const advanced = [...prev]
-        const currentIdx = advanced.findIndex((r) => r.status === 'in_consultation')
-        if (currentIdx >= 0) advanced[currentIdx] = { ...advanced[currentIdx], status: 'completed' }
-        const nextIdx = advanced.findIndex((r) => r.status === 'checked_in')
-        if (nextIdx >= 0) advanced[nextIdx] = { ...advanced[nextIdx], status: 'in_consultation' }
-        return advanced.map((r, i) => ({ ...r, queuePosition: i + 1 }))
+    // Local ecosystem sync: reflect real bookings & Reception/Doctor queue statuses live
+    const mapped: QueueRow[] = hms.appointments
+      .filter((a) => a.status !== 'completed' && a.status !== 'no_show')
+      .sort((a, b) => {
+        const rank = (s: string) => (s === 'with_doctor' ? 0 : s === 'checked_in' ? 1 : 2)
+        return rank(a.status) - rank(b.status) || a.token - b.token
       })
-      setUpdatedAt(new Date())
-    }, 20000)
-
-    return () => clearInterval(demoRef)
-  }, [fetchQueue, configured])
+      .map((a, idx) => ({
+        tokenNumber: a.token,
+        departmentName: a.dept,
+        doctorName: a.doctor,
+        status: a.status === 'with_doctor' ? 'in_consultation' : a.status === 'checked_in' ? 'checked_in' : 'booked',
+        queuePosition: idx + 1,
+      }))
+    setRows(mapped.length > 0 ? mapped : DEMO_SEED)
+    setUpdatedAt(new Date())
+  }, [fetchQueue, configured, hms.appointments])
 
   const activeRows = useMemo(() => rows.filter((r) => r.status !== 'completed'), [rows])
   const current = activeRows[0]

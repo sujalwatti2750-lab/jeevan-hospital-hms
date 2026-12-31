@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { SmartphoneIcon, DownloadIcon, StethoscopeIcon, CalendarIcon, TestTubeIcon, PillIcon } from '@/components/icons/MedicalIcons'
 
 export default function AppBand() {
@@ -28,23 +29,30 @@ export default function AppBand() {
             </p>
 
             <div className="flex flex-wrap gap-4 pt-4">
-              <button className="bg-slate-950 hover:bg-slate-900 text-white px-8 py-4 rounded-2xl flex items-center gap-4 transition shadow-2xl active:scale-95 group">
+              <Link
+                href="/patient"
+                className="bg-slate-950 hover:bg-slate-900 text-white px-8 py-4 rounded-2xl flex items-center gap-4 transition shadow-2xl active:scale-95 group"
+              >
                 <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center group-hover:bg-teal-500 transition-colors">
                   <SmartphoneIcon size={20} />
                 </div>
                 <div className="text-left">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Available on</p>
-                  <p className="text-sm font-black uppercase tracking-wide">Install Web App</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Available now</p>
+                  <p className="text-sm font-black uppercase tracking-wide">Open Patient Portal</p>
                 </div>
-              </button>
+              </Link>
 
-              <button className="bg-white hover:bg-teal-50 text-teal-900 px-8 py-4 rounded-2xl flex items-center gap-4 transition shadow-2xl active:scale-95 group">
+              <button
+                type="button"
+                disabled
+                className="bg-white/90 text-teal-900 px-8 py-4 rounded-2xl flex items-center gap-4 shadow-xl opacity-80 cursor-not-allowed"
+              >
                 <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center">
                   <DownloadIcon size={20} className="text-teal-600" />
                 </div>
                 <div className="text-left">
                   <p className="text-[10px] font-bold text-teal-600 uppercase tracking-widest">Coming Soon</p>
-                  <p className="text-sm font-black uppercase tracking-wide italic opacity-60">Mobile Version</p>
+                  <p className="text-sm font-black uppercase tracking-wide">Mobile App</p>
                 </div>
               </button>
             </div>
@@ -52,35 +60,45 @@ export default function AppBand() {
 
           <div className="relative flex justify-center lg:justify-end">
             {/* Phone Mockup Representation */}
-            <div className="relative w-64 h-[520px] bg-slate-900 rounded-[3rem] border-[8px] border-slate-800 shadow-2xl overflow-hidden transform lg:rotate-3 hover:rotate-0 transition-transform duration-500">
+            <div className="relative w-64 h-[500px] bg-slate-900 rounded-[3rem] border-[8px] border-slate-800 shadow-2xl overflow-hidden transform lg:rotate-3 hover:rotate-0 transition-transform duration-500">
               <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-6 bg-slate-800 rounded-b-2xl z-10" />
               <div className="absolute inset-0 bg-white">
-                {/* Mock UI */}
-                <div className="p-6 pt-12 space-y-6">
+                {/* App Preview UI */}
+                <div className="p-5 pt-11 space-y-5 flex flex-col h-full">
                   <div className="flex items-center justify-between">
-                    <div className="w-8 h-8 rounded-lg bg-teal-600" />
-                    <div className="w-8 h-2 bg-slate-100 rounded-full" />
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-teal-600 text-white flex items-center justify-center text-xs font-black">+</div>
+                      <span className="text-xs font-black text-slate-900">Jeevan HMS</span>
+                    </div>
+                    <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700">Live</span>
                   </div>
-                  <div className="space-y-2">
-                    <div className="w-3/4 h-3 bg-slate-900 rounded-full" />
-                    <div className="w-1/2 h-2 bg-slate-200 rounded-full" />
+                  <div className="rounded-2xl bg-slate-900 text-white p-3.5">
+                    <p className="text-[9px] uppercase tracking-widest text-teal-300 font-bold">Live OPD Queue</p>
+                    <p className="text-lg font-black mt-0.5">Token #12</p>
+                    <p className="text-[10px] text-slate-300 mt-0.5">Est. wait: ~10 mins</p>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 pt-4">
-                    <div className="aspect-square bg-teal-50 rounded-2xl border border-teal-100 flex items-center justify-center text-teal-700">
-                      <StethoscopeIcon size={24} />
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="p-3 bg-teal-50 rounded-2xl border border-teal-100 flex flex-col items-center justify-center gap-1.5 text-teal-700">
+                      <StethoscopeIcon size={20} />
+                      <span className="text-[10px] font-bold text-slate-700">Doctors</span>
                     </div>
-                    <div className="aspect-square bg-teal-50 rounded-2xl border border-teal-100 flex items-center justify-center text-teal-700">
-                      <CalendarIcon size={24} />
+                    <div className="p-3 bg-teal-50 rounded-2xl border border-teal-100 flex flex-col items-center justify-center gap-1.5 text-teal-700">
+                      <CalendarIcon size={20} />
+                      <span className="text-[10px] font-bold text-slate-700">Book OPD</span>
                     </div>
-                    <div className="aspect-square bg-teal-50 rounded-2xl border border-teal-100 flex items-center justify-center text-teal-700">
-                      <TestTubeIcon size={24} />
+                    <div className="p-3 bg-teal-50 rounded-2xl border border-teal-100 flex flex-col items-center justify-center gap-1.5 text-teal-700">
+                      <TestTubeIcon size={20} />
+                      <span className="text-[10px] font-bold text-slate-700">Lab Reports</span>
                     </div>
-                    <div className="aspect-square bg-teal-50 rounded-2xl border border-teal-100 flex items-center justify-center text-teal-700">
-                      <PillIcon size={24} />
+                    <div className="p-3 bg-teal-50 rounded-2xl border border-teal-100 flex flex-col items-center justify-center gap-1.5 text-teal-700">
+                      <PillIcon size={20} />
+                      <span className="text-[10px] font-bold text-slate-700">Pharmacy</span>
                     </div>
                   </div>
-                  <div className="pt-8">
-                    <div className="w-full h-10 bg-slate-900 rounded-xl" />
+                  <div className="mt-auto">
+                    <div className="w-full py-2.5 btn-gradient text-white text-[11px] font-black text-center rounded-xl">
+                      Book Appointment
+                    </div>
                   </div>
                 </div>
               </div>

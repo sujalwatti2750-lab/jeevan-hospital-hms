@@ -1,13 +1,18 @@
 'use client'
 
-import { StethoscopeIcon } from '@/components/icons/MedicalIcons'
+import {
+  HospitalBuildingIcon,
+  MicroscopeIcon,
+  HeartPulseIcon,
+  StethoscopeIcon,
+} from '@/components/icons/MedicalIcons'
 
 export default function NetworkSection() {
   const centers = [
-    { title: 'Kondagaon Facility', location: 'Bazar Para', badge: 'HQ' },
-    { title: 'Advanced Diagnostics', location: 'In-House Imaging', badge: 'Lab' },
-    { title: 'Critical Care', location: '24/7 Emergency', badge: 'Ward' },
-    { title: 'Out-Patient Services', location: 'Multi-Specialty OPD', badge: 'OPD' },
+    { title: 'Kondagaon Facility', location: 'Bazar Para', badge: 'HQ', icon: <HospitalBuildingIcon size={24} className="text-teal-400" /> },
+    { title: 'Advanced Diagnostics', location: 'In-House Imaging', badge: 'Lab', icon: <MicroscopeIcon size={24} className="text-teal-400" /> },
+    { title: 'Critical Care', location: '24/7 Emergency', badge: 'Ward', icon: <HeartPulseIcon size={24} className="text-teal-400" /> },
+    { title: 'Out-Patient Services', location: 'Multi-Specialty OPD', badge: 'OPD', icon: <StethoscopeIcon size={24} className="text-teal-400" /> },
   ]
 
   return (
@@ -28,7 +33,7 @@ export default function NetworkSection() {
               className="bg-white/5 border border-white/10 rounded-3xl p-8 hover:bg-white/10 transition group"
             >
               <div className="w-12 h-12 rounded-full bg-teal-500/10 text-teal-400 flex items-center justify-center font-bold text-xl mb-6">
-                <StethoscopeIcon size={24} className="text-teal-400" />
+                {c.icon}
               </div>
               <h3 className="text-base font-black text-white">{c.title}</h3>
               <p className="text-slate-400 text-xs mt-1 font-medium">{c.location}</p>

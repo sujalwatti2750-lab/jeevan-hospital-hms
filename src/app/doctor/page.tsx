@@ -19,6 +19,11 @@ import {
   ShieldCheckIcon,
 } from '@/components/icons/MedicalIcons'
 import { MEDICINE_LIBRARY, MEDICINE_CATEGORIES, type Medicine } from '@/lib/medicineLibrary'
+import {
+  useHmsState,
+  updateAppointmentStatusInStore,
+  releaseConsultationInStore,
+} from '@/lib/hms-store'
 
 interface DoctorQueuePatient {
   token: number
@@ -117,8 +122,32 @@ const DIAGNOSTIC_CATALOG: OrderItem[] = [
 ]
 
 export default function DoctorPanel() {
+  const hms = useHmsState()
   const [tab, setTab] = useState('queue')
-  const [queue, setQueue] = useState<DoctorQueuePatient[]>(INITIAL_DOCTOR_QUEUE)
+  const queue: DoctorQueuePatient[] = useMemo(
+    () =>
+      hms.appointments
+        .filter((a) => a.status !== 'no_show')
+        .map((a) => ({
+          token: a.token,
+          name: a.name,
+          age: a.age,
+          gender: a.gender,
+          phone: a.phone,
+          dept: a.dept,
+          vitals: {
+            bp: a.vitals?.bp ?? '120/80',
+            pulse: a.vitals?.pulse ? `${a.vitals.pulse} bpm` : '76 bpm',
+            temp: a.vitals?.temp ? `${a.vitals.temp}°F` : '98.6°F',
+            spo2: a.vitals?.spo2 ? `${a.vitals.spo2}%` : '98%',
+          },
+          history: a.reason || a.vitals?.notes || 'OPD consultation visit.',
+          status: a.status === 'with_doctor' ? 'in_consultation' : a.status === 'completed' ? 'completed' : 'waiting',
+          isPresent: a.status === 'checked_in' || a.status === 'with_doctor',
+          callToken: `CALL-${String(a.token).padStart(3, '0')}`,
+        })),
+    [hms.appointments],
+  )
   const [activeToken, setActiveToken] = useState<number>(3)
 
   // Consultation state
@@ -168,40 +197,59 @@ export default function DoctorPanel() {
   const stats = useMemo(() => ({
     inQueue: queue.filter((p) => p.status === 'waiting').length,
     inConsult: queue.filter((p) => p.status === 'in_consultation').length,
-    seenToday: queue.filter((p) => p.status === 'completed').length + 14,
-    prescriptionsSent: 18,
-  }), [queue])
+    seenToday: queue.filter((p) => p.status === 'completed').length,
+    prescriptionsSent: hms.prescriptions.length,
+  }), [queue, hms.prescriptions.length])
 
   const startConsultation = (token: number) => {
     setActiveToken(token)
-    setQueue((prev) => prev.map((p) => (p.token === token ? { ...p, status: 'in_consultation' } : p)))
+    updateAppointmentStatusInStore(token, 'with_doctor', 'doctor')
     setTab('consultation')
   }
 
-  const finishConsultation = () => {
-    setQueue((prev) => prev.map((p) => (p.token === activeToken ? { ...p, status: 'completed' } : p)))
-    setSavedSuccess(`Consultation completed for Token #${activeToken} (${activePatient.name}). EMR note, prescription & orders sent.`)
-    const next = queue.find((p) => p.status === 'waiting')
-    if (next) setActiveToken(next.token)
-  }
-
-  // Release the finished visit: mark the patient completed, send the e-prescription
-  // to pharmacy, and auto-advance to the next waiting patient (or finish the queue).
-  const releaseVisit = () => {
-    setQueue((prev) => prev.map((p) => (p.token === activeToken ? { ...p, status: 'completed' } : p)))
+  const dispatchOrdersAndComplete = (advanceNext: boolean) => {
+    if (!activePatient) return
+    const orderedTests = DIAGNOSTIC_CATALOG.filter((d) => selectedOrders.includes(d.id)).map((d) => ({
+      testName: d.testName,
+      category: (d.category as 'Radiology' | 'Pathology' | 'Cardiology') || 'Pathology',
+      requiresFormF: d.requiresFormF,
+      price: d.price,
+    }))
+    releaseConsultationInStore({
+      token: activePatient.token,
+      patientName: activePatient.name,
+      patientPhone: activePatient.phone,
+      doctorName: 'Dr. Suman Nag',
+      diagnosis,
+      notes: clinicalNotes,
+      rxItems: rxList.map((r) => ({
+        name: r.name,
+        dosage: r.dosage,
+        frequency: r.frequency,
+        duration: r.duration,
+      })),
+      labOrders: orderedTests,
+    })
     setSavedSuccess(
-      `E-Prescription released for Token #${activeToken} (${activePatient.name}). ${rxList.length} item(s) sent to Pharmacy. Now attending next patient.`,
+      `Consultation completed for Token #${activePatient.token} (${activePatient.name}). ${rxList.length} Rx item(s) sent to Pharmacy & ${orderedTests.length} test(s) sent to Lab.`,
     )
     setRxList([])
-    const next = queue.find((p) => p.status === 'waiting')
+    setSelectedOrders([])
+    const next = queue.find((p) => p.status === 'waiting' && p.token !== activePatient.token)
     if (next) {
       setActiveToken(next.token)
-      setQueue((prev) => prev.map((p) => (p.token === next.token ? { ...p, status: 'in_consultation' } : p)))
-      setTab('queue')
-    } else {
+      if (advanceNext) {
+        updateAppointmentStatusInStore(next.token, 'with_doctor', 'doctor')
+        setTab('queue')
+      }
+    } else if (advanceNext) {
       setTab('queue')
     }
   }
+
+  const finishConsultation = () => dispatchOrdersAndComplete(false)
+
+  const releaseVisit = () => dispatchOrdersAndComplete(true)
 
   const addPrescriptionItem = () => {
     if (!newRx.name) return

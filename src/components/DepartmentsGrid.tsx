@@ -1,5 +1,6 @@
 'use client'
 
+import { useState, type ComponentType } from 'react'
 import { useTranslation } from '@/lib/i18n'
 import {
   LungsIcon,
@@ -13,145 +14,189 @@ import {
   DropIcon,
   TestTubeIcon,
 } from '@/components/icons/MedicalIcons'
+import type { IconProps } from '@/components/icons/MedicalIcons'
 
-const specialties = [
+type Item = {
+  code: string
+  en: string
+  hi: string
+  desc: string
+  icon: ComponentType<IconProps>
+}
+
+const specialities: Item[] = [
   {
-    code: 'ASTHMA',
-    en: 'Asthma Care',
-    hi: 'दमा देखभाल',
-    desc: 'Respiratory conditions, inhaler therapy & lung function testing',
-    icon: <LungsIcon size={20} className="text-teal-600" />,
+    code: 'ROBOTIC',
+    en: 'Robotic Surgery',
+    hi: 'रोबोटिक सर्जरी',
+    desc: 'Advanced precision surgical procedures',
+    icon: ActivityIcon,
   },
   {
-    code: 'HYPERTENSION',
-    en: 'Hypertension Clinic',
-    hi: 'हाई ब्लड प्रेशर सेवा',
-    desc: 'Blood pressure monitoring, lifestyle & medication guidance',
-    icon: <HeartPulseIcon size={20} className="text-teal-600" />,
-  },
-  {
-    code: 'DIABETES',
-    en: 'Diabetes Care',
-    hi: 'मधुमेह देखभाल',
-    desc: 'Sugar management, insulin therapy & regular OPD follow-up',
-    icon: <StethoscopeIcon size={20} className="text-teal-600" />,
+    code: 'ONCO',
+    en: 'Cancer Care / Oncology',
+    hi: 'कैंसर देखभाल',
+    desc: 'Comprehensive cancer treatment & chemotherapy',
+    icon: MicroscopeIcon,
   },
   {
     code: 'CARDIO',
-    en: 'Cardiology Centre',
-    hi: 'कार्डियोलॉजी सेवा',
-    desc: 'Heart check-ups, ECG, chest X-ray & cardiac consultations',
-    icon: <HeartPulseIcon size={20} className="text-teal-600" />,
-  },
-  {
-    code: 'NEPHRO',
-    en: 'Nephrology (Kidney)',
-    hi: 'किडनी सेवा',
-    desc: 'Kidney disease evaluation, urine & blood tests, guidance',
-    icon: <DropIcon size={20} className="text-teal-600" />,
-  },
-  {
-    code: 'EPILEPSY',
-    en: 'Epilepsy & Neurology',
-    hi: 'एपिलेसी सेवा',
-    desc: 'Seizure management, EEG-based assessment & medication',
-    icon: <BrainIcon size={20} className="text-teal-600" />,
-  },
-  {
-    code: 'STROKE',
-    en: 'Stroke Care',
-    hi: 'स्ट्रोक देखभाल',
-    desc: 'Early intervention, rehabilitation & neurological follow-up',
-    icon: <ActivityIcon size={20} className="text-teal-600" />,
-  },
-  {
-    code: 'DERM',
-    en: 'Dermatology',
-    hi: 'त्वचा विज्ञान',
-    desc: 'Skin, hair & nail disorders with modern treatments',
-    icon: <MicroscopeIcon size={20} className="text-teal-600" />,
+    en: 'Cardiac Sciences',
+    hi: 'कार्डियक विज्ञान',
+    desc: 'Heart check-ups, ECG & cardiac surgery',
+    icon: HeartPulseIcon,
   },
   {
     code: 'ORTHO',
-    en: 'Orthopedics',
-    hi: 'हड्डी सेवा',
-    desc: 'Bone, joint & muscle care; fracture management with X-ray',
-    icon: <BoneIcon size={20} className="text-teal-600" />,
+    en: 'Orthopaedics & Joint Replacement',
+    hi: 'हड्डी और जोड़ प्रत्यारोपण',
+    desc: 'Joint replacement, bone & muscle care',
+    icon: BoneIcon,
   },
   {
-    code: 'GASTRO',
-    en: 'Gastroenterology',
-    hi: 'पाचन सेवा',
-    desc: 'Digestive issues, lack of appetite & liver care support',
-    icon: <TestTubeIcon size={20} className="text-teal-600" />,
+    code: 'NEURO',
+    en: 'Neurosciences',
+    hi: 'न्यूरोसाइंस',
+    desc: 'Brain, spine and nervous system care',
+    icon: BrainIcon,
   },
   {
-    code: 'MIGRAINE',
-    en: 'Migraine & Headache Clinic',
-    hi: 'माइग्रेन सेवा',
-    desc: 'Frequent headaches, pain management & preventive care',
-    icon: <BrainIcon size={20} className="text-teal-600" />,
+    code: 'NEPHRO',
+    en: 'Nephrology',
+    hi: 'नेफ्रोलॉजी',
+    desc: 'Kidney care, dialysis & renal evaluations',
+    icon: DropIcon,
   },
   {
-    code: 'URINARY',
-    en: 'Urinary Care',
-    hi: 'मूत्र सेवा',
-    desc: 'Urinary tract evaluation, infection tests & management',
-    icon: <DropIcon size={20} className="text-teal-600" />,
+    code: 'INTERNAL',
+    en: 'Internal Medicine',
+    hi: 'आंतरिक चिकित्सा',
+    desc: 'General health, diabetes & chronic disease',
+    icon: StethoscopeIcon,
   },
   {
     code: 'OBGYN',
-    en: 'Obstetrics & Gynaecology',
+    en: 'Obstetrics And Gynaecology',
     hi: 'प्रसव और स्त्री रोग',
-    desc: 'Pregnancy care, deliveries & women\'s health services',
-    icon: <BabyIcon size={20} className="text-teal-600" />,
+    desc: 'Pregnancy care, deliveries & women health',
+    icon: BabyIcon,
+  },
+]
+
+const procedures: Item[] = [
+  {
+    code: 'BYPASS',
+    en: 'Coronary Artery Bypass Graft (CABG)',
+    hi: 'बाइपास सर्जरी',
+    desc: 'Open heart surgery for blocked arteries',
+    icon: HeartPulseIcon,
+  },
+  {
+    code: 'KNEE',
+    en: 'Total Knee Replacement',
+    hi: 'घुटना प्रत्यारोपण',
+    desc: 'Advanced joint replacement surgery',
+    icon: BoneIcon,
+  },
+  {
+    code: 'DIALYSIS',
+    en: 'Hemodialysis',
+    hi: 'हेमोडायलिसिस',
+    desc: 'Regular blood purification for kidney failure',
+    icon: DropIcon,
+  },
+  {
+    code: 'MRI',
+    en: 'Advanced MRI & CT Diagnostics',
+    hi: 'एमआरआई और सीटी स्कैन',
+    desc: 'High-resolution imaging & diagnostics',
+    icon: MicroscopeIcon,
+  },
+  {
+    code: 'LAPAROSCOPY',
+    en: 'Advanced Laparoscopic Surgery',
+    hi: 'लैप्रोस्कोपिक सर्जरी',
+    desc: 'Minimally invasive abdominal surgery',
+    icon: ActivityIcon,
+  },
+  {
+    code: 'CATARACT',
+    en: 'Phacoemulsification Cataract Surgery',
+    hi: 'मोतियाबिंद सर्जरी',
+    desc: 'Painless vision restoration',
+    icon: StethoscopeIcon,
   },
 ]
 
 export default function DepartmentsGrid() {
   const { language } = useTranslation()
+  const [activeTab, setActiveTab] = useState<'specialities' | 'procedures'>('specialities')
+
+  const currentItems = activeTab === 'specialities' ? specialities : procedures
 
   return (
-    <section id="departments" className="bg-slate-50 py-12 border-b border-slate-200">
+    <section id="departments" className="relative py-16 lg:py-20 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-6 gap-3">
-          <div>
-            <span className="text-teal-600 font-black text-[10px] uppercase tracking-widest">Medical Excellence</span>
-            <h2 className="text-2xl font-black text-slate-900 tracking-tight mt-1">
-              Specialities & Procedures
-            </h2>
-          </div>
-          <a
-            href="#appointment-booking"
-            className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-slate-900 hover:text-teal-600 transition"
+        <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight mb-8">
+          Specialities & Procedures
+        </h2>
+
+        {/* Tabs */}
+        <div className="flex border-b border-slate-200 mb-10 gap-8">
+          <button
+            onClick={() => setActiveTab('specialities')}
+            className={`pb-4 text-lg font-bold transition-all relative ${
+              activeTab === 'specialities'
+                ? 'text-teal-600 border-b-2 border-teal-600 -mb-[2px]'
+                : 'text-slate-500 hover:text-slate-900'
+            }`}
           >
-            Book Appointment Across Departments →
-          </a>
+            Specialities
+          </button>
+          <button
+            onClick={() => setActiveTab('procedures')}
+            className={`pb-4 text-lg font-bold transition-all relative ${
+              activeTab === 'procedures'
+                ? 'text-teal-600 border-b-2 border-teal-600 -mb-[2px]'
+                : 'text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            Procedures
+          </button>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-          {specialties.map((s) => (
-            <a
-              key={s.code}
-              href="#appointment-booking"
-              className="group bg-white border border-slate-200 rounded-xl p-3.5 hover:border-teal-500 hover:shadow-md transition-all duration-200 flex flex-col"
-            >
-              <div className="flex items-center justify-between mb-2.5">
-                <div className="w-9 h-9 rounded-lg bg-teal-50 border border-teal-100 flex items-center justify-center group-hover:bg-teal-600 group-hover:text-white transition-all">
-                  {s.icon}
+        {/* Grid layout similar to Max sample */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-16 gap-y-8">
+          {currentItems.map((item) => {
+            const Icon = item.icon
+            return (
+              <a
+                key={item.code}
+                href="#appointment-booking"
+                className="group flex items-start gap-4 p-3 rounded-2xl hover:bg-slate-50 transition"
+              >
+                <div className="w-12 h-12 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0 group-hover:bg-teal-600 group-hover:text-white transition-colors">
+                  <Icon size={24} />
                 </div>
-                <span className="text-[9px] font-black tracking-widest bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full uppercase">
-                  {s.code}
-                </span>
-              </div>
-              <h3 className="font-bold text-slate-900 text-xs leading-tight group-hover:text-teal-700 transition">
-                {language === 'hi' ? s.hi : s.en}
-              </h3>
-              <p className="text-[10px] text-slate-500 mt-1 leading-snug line-clamp-2">
-                {s.desc}
-              </p>
-            </a>
-          ))}
+                <div className="flex-1">
+                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-teal-600 transition">
+                    {language === 'hi' ? item.hi : item.en}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">{item.desc}</p>
+                </div>
+              </a>
+            )
+          })}
+        </div>
+
+        {/* View all link */}
+        <div className="mt-12">
+          <a
+            href="#appointment-booking"
+            className="inline-flex items-center gap-2 text-sm font-bold text-teal-600 hover:text-teal-700 transition"
+          >
+            View all <span className="text-lg leading-none">&gt;</span>
+          </a>
         </div>
       </div>
     </section>

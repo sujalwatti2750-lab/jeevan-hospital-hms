@@ -3,6 +3,11 @@
 import { useMemo, useState } from 'react'
 import StaffShell, { StatCard } from '@/components/StaffShell'
 import {
+  useHmsState,
+  dispensePrescriptionInStore,
+  restockMedicineInStore,
+} from '@/lib/hms-store'
+import {
   PillIcon,
   ReceiptIcon,
   CheckCircleIcon,
@@ -107,9 +112,10 @@ const INITIAL_STOCK: StockRow[] = [
 const REORDERED: Set<string> = new Set()
 
 export default function PharmacyPanel() {
+  const hms = useHmsState()
   const [tab, setTab] = useState('queue')
-  const [prescriptions, setPrescriptions] = useState<Prescription[]>(INITIAL_RX)
-  const [stock, setStock] = useState<StockRow[]>(INITIAL_STOCK)
+  const prescriptions: Prescription[] = hms.prescriptions
+  const stock: StockRow[] = hms.pharmacyStock
   const [dispensedReceipt, setDispensedReceipt] = useState<Prescription | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
 
@@ -134,23 +140,8 @@ export default function PharmacyPanel() {
   }, [prescriptions, stock])
 
   const markDispensed = (rx: Prescription) => {
-    setPrescriptions((prev) =>
-      prev.map((p) => (p.id === rx.id ? { ...p, status: 'dispensed' as const } : p))
-    )
-    setDispensedReceipt(rx)
-
-    // deduct stock
-    setStock((prev) =>
-      prev.map((s) => {
-        const matchedItem = rx.items.find((i) => s.medicine.includes(i.name.split(' ')[0]) || i.name.includes(s.medicine.split(' ')[1] || ''))
-        if (matchedItem) {
-          const newStock = Math.max(0, s.stock - matchedItem.quantity)
-          const status: StockRow['status'] = newStock <= s.reorderPoint * 0.5 ? 'critical' : newStock <= s.reorderPoint ? 'low_stock' : 'in_stock'
-          return { ...s, stock: newStock, status }
-        }
-        return s
-      })
-    )
+    dispensePrescriptionInStore(rx.id)
+    setDispensedReceipt({ ...rx, status: 'dispensed' })
   }
 
   const filteredStock = stock.filter((s) =>
@@ -338,15 +329,7 @@ export default function PharmacyPanel() {
                       <td className="px-4 py-3 text-right">
                         {row.status !== 'in_stock' ? (
                           <button
-                            onClick={() => {
-                              setStock((prev) =>
-                                prev.map((s) =>
-                                  s.id === row.id
-                                    ? { ...s, stock: s.stock + 100, status: 'in_stock' as const }
-                                    : s
-                                )
-                              )
-                            }}
+                            onClick={() => restockMedicineInStore(row.id, 100)}
                             className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-full hover:bg-teal-100 transition flex items-center gap-1"
                           >
                             <RefreshCwIcon size={12} /> Restock +100
