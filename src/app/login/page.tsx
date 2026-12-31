@@ -262,8 +262,8 @@ export default function LoginPage() {
       }}
     >
       <div className="w-full max-w-[1060px] lg:h-[700px] bg-white rounded-[28px] shadow-[0_24px_80px_rgba(15,23,42,0.08)] border border-slate-200/80 p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* LEFT VISUAL PANEL */}
-        <div className="relative rounded-[20px] overflow-hidden h-[420px] lg:h-full bg-gradient-to-br from-[#0e3a3c] via-[#135c5e] to-[#0a232b] flex flex-col justify-between p-5 sm:p-6 select-none">
+        {/* LEFT VISUAL PANEL (Desktop only so mobile opens straight to login form) */}
+        <div className="hidden lg:flex relative rounded-[20px] overflow-hidden h-[420px] lg:h-full bg-gradient-to-br from-[#0e3a3c] via-[#135c5e] to-[#0a232b] flex-col justify-between p-5 sm:p-6 select-none">
           {/* Atmospheric studio glow */}
           <div
             className="absolute inset-0 pointer-events-none"
@@ -344,10 +344,23 @@ export default function LoginPage() {
         </div>
 
         {/* RIGHT FORM PANEL */}
-        <div className="flex flex-col justify-start lg:h-full lg:overflow-y-auto px-5 pt-7 pb-6 sm:px-10 lg:px-12">
+        <div className="flex flex-col justify-start lg:h-full lg:overflow-y-auto px-4 pt-4 pb-6 sm:px-10 sm:pt-7 lg:px-12">
           <div className="w-full max-w-[360px] mx-auto">
+            {/* Compact Mobile Brand Header (desktop uses left panel) */}
+            <div className="lg:hidden flex items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100">
+              <Link href="/" className="inline-flex items-center gap-2 text-slate-900">
+                <span className="w-7 h-7 rounded-lg bg-slate-900 text-white font-black text-sm flex items-center justify-center">
+                  +
+                </span>
+                <span className="text-sm font-extrabold tracking-tight">Jeevan Hospital</span>
+              </Link>
+              <span className="text-[10px] font-bold text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-full whitespace-nowrap">
+                24×7 · Kondagaon
+              </span>
+            </div>
+
             {/* Top Segmented Pill Toggle */}
-            <div className="flex justify-center mb-6">
+            <div className="flex justify-center mb-5 lg:mb-6">
               {section === 'user' ? (
                 <div className="inline-flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/70">
                   <button
